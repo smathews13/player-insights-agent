@@ -5,6 +5,7 @@ import { EgressPanel, EGRESS_SETTINGS_FORM_ID } from './EgressPanel';
 import { DeploymentVariablesPanel } from './DeploymentVariablesPanel';
 import { EnvironmentPanel } from './EnvironmentPanel';
 import { ExperimentalFeatureName, ExperimentalStatus } from './ExperimentalBadge';
+import { SearchStatusLine } from './SearchStatusLine';
 import { ResourceTagsPanel } from './ResourceTagsPanel';
 import {
   NO_EXPERIMENTS,
@@ -16,6 +17,7 @@ import {
   usesAiGateway,
   usesGenieMcp,
   usesMemory,
+  usesSearch,
   withExperimentalFeature,
   type ExperimentalFeatures,
 } from './experimental-features';
@@ -447,8 +449,8 @@ export function SettingsPage({
                       <td>
                         <ExperimentalFeatureName kind="memory">Memory</ExperimentalFeatureName>
                         <p className="settings-row-note">
-                          Lets each person save answer preferences that later questions use, without changing whose data
-                          access a question uses.
+                          On by default. Lets each person save answer preferences that later questions use, without
+                          changing whose data access a question uses.
                         </p>
                       </td>
                       <td className="exp-feature-status">
@@ -464,6 +466,32 @@ export function SettingsPage({
                               setSaveState(SETTINGS_SAVE_IDLE);
                             }}
                             aria-label="Enable Memory"
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <ExperimentalFeatureName kind="search">Reference search</ExperimentalFeatureName>
+                        <p className="settings-row-note">
+                          On by default. Gives each question the descriptions of the tables it most likely needs, from
+                          Lakebase, limited to tables the asker can see.
+                        </p>
+                        {showsAdminSurfaces(role.state) ? <SearchStatusLine /> : null}
+                      </td>
+                      <td className="exp-feature-status">
+                        <ExperimentalStatus on={usesSearch(draftFeatures)} />
+                      </td>
+                      <td className="exp-feature-control">
+                        <div className="exp-feature-control-inner">
+                          <Switch
+                            checked={usesSearch(draftFeatures)}
+                            disabled={!experimentalLoaded || !showsAdminSurfaces(role.state)}
+                            onCheckedChange={(enabled) => {
+                              setDraftFeatures((current) => withExperimentalFeature(current, 'search', enabled));
+                              setSaveState(SETTINGS_SAVE_IDLE);
+                            }}
+                            aria-label="Enable reference search"
                           />
                         </div>
                       </td>

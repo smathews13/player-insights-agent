@@ -97,6 +97,8 @@ createApp({
       { setupAppGroupsRoutes },
       { setupOrganizationRoutes },
       { setupMemoryRoutes },
+      { setupSearchRoutes },
+      { startSearchMaintenance },
       { bootstrapSeedRoles, isAdminRoute },
       { respondToHandlerFailures },
     ] = await Promise.all([
@@ -132,6 +134,8 @@ createApp({
       import('./routes/app-groups-routes'),
       import('./routes/organization-routes'),
       import('./routes/memory-routes'),
+      import('./routes/search-routes'),
+      import('./lib/search-runtime'),
       import('./lib/admin-roles'),
       import('./lib/handler-failures'),
     ]);
@@ -159,6 +163,12 @@ createApp({
           console.log('[identity-config] Recorded identity configuration for future deploys that omit it.');
         }
       },
+      () => undefined
+    );
+    // Reference search installs, repairs and refreshes itself once the store
+    // is ready; a deployment never needs a setup step for it.
+    void storeReady.then(
+      () => startSearchMaintenance(appkit),
       () => undefined
     );
     readiness.roles = storeReady
@@ -203,6 +213,7 @@ createApp({
     // A person's own saved preferences. After the identity gate and the
     // execution credential, which decide whose memories a request may touch.
     setupMemoryRoutes(appkit);
+    setupSearchRoutes(appkit);
     // After the identity gate: browse calls out as the signed-in user and must
     // refuse unidentified traffic rather than listing under nobody.
     setupBrowseRoutes(appkit);

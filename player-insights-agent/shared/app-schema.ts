@@ -85,6 +85,11 @@ export function adoptAppSchema(schema: string): string {
   return APP_SCHEMA;
 }
 
+/** The process's app-owned schema. */
+export function appSchema(): string {
+  return APP_SCHEMA;
+}
+
 /** Qualify a bare table name against the process's app-owned schema. */
 export function appTable(name: string): string {
   return `${APP_SCHEMA}.${name}`;

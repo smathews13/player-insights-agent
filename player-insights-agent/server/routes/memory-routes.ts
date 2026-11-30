@@ -12,6 +12,7 @@
  */
 import type { Request, Response } from 'express';
 import { z } from 'zod';
+import { servedModelAcceptsContext } from '../lib/baked-model-config';
 import { attachedExecution } from '../lib/execution-credential';
 import { memoryScopeFor, type MemoryScope } from '../lib/memory-scope';
 import { memoryRuntime, type MemoryRuntimeDeps } from '../lib/memory-runtime';
@@ -58,7 +59,11 @@ function storeFailure(res: Response, action: string, error: unknown): void {
   res.status(503).json({ error: 'memory_unavailable', detail: `${action} failed. Nothing was changed; try again.` });
 }
 
-export function setupMemoryRoutes(appkit: InsightsAppKit, deps: MemoryRuntimeDeps = {}): void {
+export function setupMemoryRoutes(
+  appkit: InsightsAppKit,
+  deps: MemoryRuntimeDeps & { applied?: () => Promise<boolean> } = {}
+): void {
+  const applied = deps.applied ?? (() => servedModelAcceptsContext('memory_context'));
   appkit.server.extend((app) => {
     app.get('/api/memory', async (req, res) => {
       const scope = requestMemoryScope(req);
@@ -76,6 +81,8 @@ export function setupMemoryRoutes(appkit: InsightsAppKit, deps: MemoryRuntimeDep
           detail: runtime.status === 'on' ? '' : runtime.detail,
           scope: scope.label,
           recall: await readRecallEnabled(appkit.lakebase, email),
+          // False until the served model version reads saved preferences.
+          applied: await applied().catch(() => false),
           memories,
           limit: MEMORY_TEXT_MAX,
         });

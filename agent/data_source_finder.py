@@ -221,6 +221,8 @@ class DiscoveryRequest:
     revision_note: str = ""
     #: The asker's recalled preferences, already fenced by memory_context.py.
     memory_context: str = ""
+    #: Table descriptions the app found for this question, fenced by reference_context.py.
+    reference_context: str = ""
 
     def render(self) -> str:
         sections = ["Question:\n" + self.intent.strip()]
@@ -263,6 +265,8 @@ class DiscoveryRequest:
             )
         if self.memory_context:
             sections.append(self.memory_context)
+        if self.reference_context:
+            sections.append(self.reference_context)
         return "\n\n".join(sections)
 
 
@@ -307,6 +311,7 @@ class DataSourceFinderAgent:
                     "has_established_context": bool(request.established_context),
                     "has_attachment_context": bool(request.attachment_context),
                     "has_memory_context": bool(request.memory_context),
+                    "has_reference_context": bool(request.reference_context),
                     "history_messages": 0,
                 }
             )

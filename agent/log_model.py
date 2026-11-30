@@ -35,6 +35,7 @@ from preflight import (
     resolve_franchise_tags,
     widening_refusal,
 )
+from reference_context import CONTEXT_INPUTS, CONTEXT_INPUTS_KEY
 from register_uc_model_version import register_logged_model_as_version
 from semantic_retrieval import MODEL_CONFIG_KEY as SEMANTIC_INDEX_KEY
 from semantic_retrieval import (
@@ -322,6 +323,9 @@ release_decisions = {
     # environment happens to hold at the time somebody asks.
     ALLOW_UNATTRIBUTED_KEY: allow_unattributed.enabled,
     SPACE_FINGERPRINTS_KEY: space_fingerprints,
+    # The context kinds this version reads, so the app sends saved preferences and
+    # table references only to a model that uses them.
+    CONTEXT_INPUTS_KEY: list(CONTEXT_INPUTS),
 }
 
 # The serving container inherits none of this script's environment, so the
@@ -379,6 +383,7 @@ with mlflow.start_run(run_name="log_player_insights_agent"):
             str(ROOT / "llm_routing.py"),
             # Imported at module scope by agent.py to fence recalled preferences.
             str(ROOT / "memory_context.py"),
+            str(ROOT / "reference_context.py"),
             # Per-request Genie transport selection is part of the served
             # artifact; omitting it makes every logged version fail to load.
             str(ROOT / "genie_routing.py"),

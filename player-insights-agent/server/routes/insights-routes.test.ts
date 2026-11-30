@@ -1098,6 +1098,9 @@ async function startInsightsApp(
           budgetFingerprint: 'test-unset',
         })
       ),
+    // Memory and reference context have their own tests; here they would read the
+    // served model's config over the network on every Ask.
+    askContext: () => Promise.resolve({}),
   });
 
   const port = await harnessPort();
@@ -1515,6 +1518,24 @@ describe('serving request body', () => {
     expect((body.custom_inputs as Record<string, unknown>).memory_context).toEqual({
       version: 1,
       entries: [{ text: 'Prefer bar charts.' }],
+    });
+  });
+
+  it('carries table references as their own versioned input, and nothing when there are none', () => {
+    const ask = {
+      history: [{ role: 'user' as const, content: NONTRIVIAL_QUESTION }],
+      prompt: NONTRIVIAL_QUESTION,
+      conversationId: 'conv-1',
+      attachmentText: '',
+    };
+    expect(buildAskServingBody({ ...ask, referenceContext: [] }).custom_inputs).not.toHaveProperty('reference_context');
+    const body = buildAskServingBody({
+      ...ask,
+      referenceContext: [{ title: 'c.s.players', text: 'Table c.s.players: one row per player.' }],
+    });
+    expect((body.custom_inputs as Record<string, unknown>).reference_context).toEqual({
+      version: 1,
+      entries: [{ title: 'c.s.players', text: 'Table c.s.players: one row per player.' }],
     });
   });
 

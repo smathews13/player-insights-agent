@@ -74,7 +74,12 @@ export function showsForecasting(features: ExperimentalFeatures): boolean {
 
 /** Whether people can save preferences the app recalls for their later questions. */
 export function usesMemory(features: ExperimentalFeatures): boolean {
-  return features.memory === true;
+  return features.memory !== false;
+}
+
+/** Whether answers draw on reference search over the deployment's table descriptions. */
+export function usesSearch(features: ExperimentalFeatures): boolean {
+  return features.search !== false;
 }
 
 /** Whether eligible administrators route the data Genie tool through managed MCP. */

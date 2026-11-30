@@ -6,6 +6,7 @@ import {
   Network,
   NotebookTabs,
   Route,
+  TextSearch,
   Tags,
   TrendingUp,
   type LucideIcon,
@@ -35,6 +36,7 @@ export type ExperimentalFeatureKind =
   | 'memory'
   | 'notebook-agent-sync'
   | 'resource-tags'
+  | 'search'
   | 'forecasting'
   | 'benchmarking';
 
@@ -46,6 +48,7 @@ const EXPERIMENTAL_FEATURE_ICONS: Readonly<Record<ExperimentalFeatureKind, Lucid
   memory: NotebookPen,
   'notebook-agent-sync': NotebookTabs,
   'resource-tags': Tags,
+  search: TextSearch,
   forecasting: TrendingUp,
   benchmarking: FlaskConical,
 };

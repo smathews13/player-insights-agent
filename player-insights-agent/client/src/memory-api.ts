@@ -14,6 +14,8 @@ export interface MemoryOverview {
   detail: string;
   scope: string;
   recall: boolean;
+  /** Whether the agent in service reads saved preferences yet. */
+  applied?: boolean;
   memories: SavedMemory[];
   limit: number;
 }

@@ -33,6 +33,7 @@ describe('deployment-wide experimental feature contract', () => {
       genieCodeMcp: true,
       memory: false,
       notebookAgentSync: true,
+      search: false,
     };
     expect(ExperimentalSettingsSchema.parse(enabled)).toEqual(enabled);
     expect(showsBenchmarkLab(enabled)).toBe(true);

@@ -26,7 +26,7 @@ const EXTRA_ENV: Record<string, string> = {
   experiment_id: 'PLAYER_INSIGHTS_EXPERIMENT_ID',
 };
 
-const LIST_KEYS = new Set(['catalog_allowlist', 'catalog_denylist', 'declared_manifest', 'tables']);
+const LIST_KEYS = new Set(['catalog_allowlist', 'catalog_denylist', 'context_inputs', 'declared_manifest', 'tables']);
 
 export interface BakedConfigTransport {
   getJson: (path: string, query?: Record<string, string>) => Promise<unknown>;
@@ -460,6 +460,9 @@ let cache: {
   userAuthScopes: string[];
 } | null = null;
 
+/** Context kinds a served model version can take in `custom_inputs`, as it declared them. */
+export type ContextInput = 'memory_context' | 'reference_context';
+
 /** Forget the cached baked config. Exported for tests. */
 export function forgetBakedModelConfig(): void {
   cache = null;
@@ -580,4 +583,22 @@ export async function servedModelSupportsGenieMcp(
   if (!endpointName) return false;
   await readBakedModelConfig(input);
   return cache?.endpoint === endpointName && cache.userAuthScopes.includes('genie');
+}
+
+/**
+ * Whether the exact served model version declared it reads this context kind.
+ *
+ * A version logged before the kind existed ignores it, so sending it would cost
+ * prompt-free bytes and, worse, let the app tell people their saved preferences
+ * shape answers when they do not. Failure is false for the same reason.
+ */
+export async function servedModelAcceptsContext(
+  kind: ContextInput,
+  input: Parameters<typeof readBakedModelConfig>[0] = {}
+): Promise<boolean> {
+  const endpointName = (input.endpointName ?? process.env.DATABRICKS_SERVING_ENDPOINT_NAME ?? '').trim();
+  if (!endpointName) return false;
+  const entries = await readBakedModelConfig(input);
+  const declared = entries.find((entry) => entry.key === 'context_inputs')?.value;
+  return Array.isArray(declared) ? declared.includes(kind) : declared === kind;
 }

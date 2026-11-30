@@ -15,6 +15,31 @@ workspace. No bundle deploy, and nothing to install on a laptop.
 - The AI Gateway route is on by default. An Admin can turn it off in
   Settings → Experimental. The app keeps working with your current model.
 - Group-based admin roles come only from each person's own directory record.
+- Memory and Reference search are on by default; see below. An Admin can turn
+  either off in Settings → Experimental.
+
+## Memory and Reference search
+
+Both set themselves up in the app's Lakebase database when the app starts, and
+repair themselves every few hours. Nobody runs SQL or installs anything.
+
+- **Memory** lets each person save how they like answers. It needs the
+  workspace's Agent Memory preview. If that preview is off, Settings →
+  Experimental says so; once a workspace admin turns it on under Previews, the
+  app picks it up within a minute.
+- **Reference search** gives each question the Unity Catalog descriptions of
+  the tables it most likely needs, limited to tables the person asking can see.
+  It reads only the descriptions of the tables your model declares, never data,
+  and embeds them with the `databricks-gte-large-en` endpoint. If the app cannot
+  read a table's description, Settings → Experimental names the table; grant the
+  app's service principal `BROWSE` on that catalog.
+- Optional: turning on **Lakebase Search** in the Lakebase project's settings
+  switches keyword ranking to BM25. It restarts the database once and cannot be
+  undone. Search works without it, and the app switches over on its own.
+
+Both start shaping answers after your next model release (see below). Until
+then, people can already save preferences, and the app sends the model nothing
+new.
 
 ## Run the upgrade notebook
 
@@ -60,7 +85,8 @@ line marked `CHECK` with your admins.
 ## The model, at your next model release
 
 The agent-side protections (trace redaction, prompt-injection protection,
-signing-key rotation and protected columns) arrive with your next model release
+signing-key rotation and protected columns), and the model's use of Memory and
+Reference search, arrive with your next model release
 (`bundle/agent-release.sh --apply`). Before it, set these in
 `.databricks/bundle/<target>/variable-overrides.json`:
 

@@ -14,6 +14,7 @@ export interface ExperimentalFeatures {
   genieCodeMcp?: boolean;
   memory?: boolean;
   notebookAgentSync: boolean;
+  search?: boolean;
 }
 
 export const EXPERIMENTAL_FEATURE_KEYS = [
@@ -25,6 +26,7 @@ export const EXPERIMENTAL_FEATURE_KEYS = [
   'genieCodeMcp',
   'memory',
   'notebookAgentSync',
+  'search',
 ] as const;
 
 export const NO_EXPERIMENTS: Readonly<ExperimentalFeatures> = {
@@ -34,8 +36,9 @@ export const NO_EXPERIMENTS: Readonly<ExperimentalFeatures> = {
   egressControls: false,
   forecasting: false,
   genieCodeMcp: false,
-  memory: false,
+  memory: true,
   notebookAgentSync: false,
+  search: true,
 };
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -49,7 +52,8 @@ function record(value: unknown): Record<string, unknown> | null {
  *
  * Exact booleans and a nonnegative integer are the full contract. Unknown
  * response fields are ignored for forward compatibility. Missing known flags
- * default off, matching the authoritative server schema for legacy rows.
+ * take their default, matching the authoritative server schema for legacy rows:
+ * AI Gateway, Memory and Search on, everything else off.
  */
 export function decodeExperimentalSettingsDocument(
   value: unknown
@@ -73,8 +77,9 @@ export function decodeExperimentalSettingsDocument(
       egressControls: settings.egressControls === true,
       forecasting: settings.forecasting === true,
       genieCodeMcp: settings.genieCodeMcp === true,
-      memory: settings.memory === true,
+      memory: settings.memory !== false,
       notebookAgentSync: settings.notebookAgentSync === true,
+      search: settings.search !== false,
     },
     revision: Number(revision),
   };

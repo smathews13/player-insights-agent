@@ -35,6 +35,7 @@ describe('Experimental settings durable API', () => {
         genieCodeMcp: true,
         memory: false,
         notebookAgentSync: false,
+        search: true,
       },
       revision: 7,
     });

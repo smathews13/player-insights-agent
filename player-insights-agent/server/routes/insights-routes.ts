@@ -66,9 +66,8 @@ import { workspaceLinksAllowed } from '../lib/egress-store';
 import { ADMIN_ROLES_DDL } from '../lib/admin-roles-schema';
 import { readRuntimeSettings } from '../lib/runtime-settings-store';
 import { readAiGatewayEnabled, readGenieMcpEnabled } from '../lib/experimental-settings-store';
-import { memoryRuntime } from '../lib/memory-runtime';
-import { memoryScopeFor } from '../lib/memory-scope';
-import { recallMemories, type RecalledMemory } from '../lib/memory-store';
+import { gatherAskContext, type AskContext } from '../lib/ask-context';
+import type { RecalledMemory } from '../lib/memory-store';
 import { managedGenieMcpCapability } from '../lib/genie-mcp-capability';
 import { readBenchmarkSettings } from '../lib/benchmark-settings-store';
 import { loadConversationTurns } from '../lib/eval-conversation';
@@ -3394,6 +3393,11 @@ interface AskServingInputs {
    * as a source of figures. Omitted when none were recalled.
    */
   memoryContext?: RecalledMemory[];
+  /**
+   * Descriptions of the tables this question most likely needs, limited to
+   * tables the caller can see. Reference text, never evidence.
+   */
+  referenceContext?: { title: string; text: string }[];
 }
 
 /** The settings the agent reads. Display-only answer settings stay in the app. */
@@ -3440,6 +3444,7 @@ export function buildAskServingBody({
   attachmentsCut,
   attachments,
   memoryContext,
+  referenceContext,
 }: AskServingInputs): Record<string, unknown> {
   const custom_inputs: Record<string, unknown> = { conversation_id: conversationId };
   if (approvedPlanId) custom_inputs.approved_plan_id = approvedPlanId;
@@ -3474,6 +3479,12 @@ export function buildAskServingBody({
   // Text only. A model released before memory existed ignores the key.
   if (memoryContext && memoryContext.length > 0) {
     custom_inputs.memory_context = { version: 1, entries: memoryContext.map((memory) => ({ text: memory.text })) };
+  }
+  if (referenceContext && referenceContext.length > 0) {
+    custom_inputs.reference_context = {
+      version: 1,
+      entries: referenceContext.map((reference) => ({ title: reference.title, text: reference.text })),
+    };
   }
   // The mode travels with the user it names, and neither travels alone. A mode
   // with nobody named is a request the endpoint's gate refuses for having
@@ -4075,6 +4086,8 @@ export function setupInsightsRoutes(
     eagerIdentityReadiness?: boolean;
     /** Test seam; production reads the exact served MLmodel auth policy. */
     genieMcpModelSupport?: () => Promise<boolean>;
+    /** Test seam; production gathers saved preferences and references. */
+    askContext?: typeof gatherAskContext;
     /** Test seam; production writes ratings to MLflow as the app SP. */
     traceFeedbackTransport?: MlflowTransport;
   } = {}
@@ -5700,29 +5713,21 @@ export function setupInsightsRoutes(
           // nothing this turn still has the previous answer's rows to chart.
           const priorEvidence = priorEvidenceFromHistory(historyResult.rows);
           await options.rolesReady?.();
-          const memoryScope = memoryScopeFor(email, identity.persona);
-          const [runtime, aiGatewayEnabled, genieMcpEnabled, role, recalled] = await Promise.all([
+          const [runtime, aiGatewayEnabled, genieMcpEnabled, role, context] = await Promise.all([
             readRuntimeSettings(appkit),
             readAiGatewayEnabled(appkit),
             readGenieMcpEnabled(appkit),
             resolveRole(appkit.lakebase, email),
             // Optional context. Off, unconfigured or slow, the question goes
             // ahead without it; it never changes whose grants the run uses.
-            memoryScope
-              ? memoryRuntime(appkit)
-                  .then((memory) =>
-                    memory.status === 'on'
-                      ? recallMemories(appkit.lakebase, memory.client, memoryScope, email, prompt)
-                      : null
-                  )
-                  .catch(() => null)
-              : Promise.resolve(null),
+            (options.askContext ?? gatherAskContext)(appkit, {
+              email,
+              persona: identity.persona,
+              prompt,
+              token: identity.token,
+              requestId: identity.requestId,
+            }).catch((): AskContext => ({})),
           ]);
-          if (recalled && recalled.status !== 'off') {
-            console.log(
-              `[memory] Recall for ${identity.requestId}: ${recalled.status}, ${recalled.memories.length} used.`
-            );
-          }
           const genieMcpModelCompatible = genieMcpEnabled
             ? await (options.genieMcpModelSupport ?? servedModelSupportsGenieMcp)()
             : false;
@@ -5746,7 +5751,8 @@ export function setupInsightsRoutes(
             runtimeSettings: askRuntime,
             llmRoute: aiGatewayEnabled ? 'ai_gateway' : 'direct',
             priorEvidence,
-            memoryContext: recalled?.memories,
+            memoryContext: context.memories,
+            referenceContext: context.references,
             genieMcpCapability: managedGenieMcpCapability({
               enabled: genieMcpEnabled && genieMcpModelCompatible,
               role: role.role,

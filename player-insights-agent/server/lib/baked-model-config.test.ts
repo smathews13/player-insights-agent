@@ -5,6 +5,7 @@ import {
   forgetBakedModelConfig,
   parseModelConfigDocument,
   readBakedModelConfig,
+  servedModelAcceptsContext,
   servedModelSupportsGenieMcp,
   userAuthScopesFromModelDocument,
   type BakedConfigTransport,
@@ -163,6 +164,30 @@ describe('turning the map into configuration entries', () => {
 });
 
 describe('reading the served version as the app', () => {
+  it('sends optional context only to a version that declares it reads it', async () => {
+    const read = (document: string, kind: 'memory_context' | 'reference_context') => {
+      forgetBakedModelConfig();
+      return servedModelAcceptsContext(kind, {
+        endpointName: 'an-endpoint',
+        readEndpoint: () => Promise.resolve(serving()),
+        transport: transport({ document }),
+      });
+    };
+    await expect(read(MLMODEL, 'memory_context')).resolves.toBe(false);
+    const declaring = MLMODEL.replace(
+      '      llm_endpoint:',
+      '      context_inputs:\n      - memory_context\n      - reference_context\n      llm_endpoint:'
+    );
+    await expect(read(declaring, 'memory_context')).resolves.toBe(true);
+    await expect(read(declaring, 'reference_context')).resolves.toBe(true);
+    const memoryOnly = MLMODEL.replace(
+      '      llm_endpoint:',
+      '      context_inputs:\n      - memory_context\n      llm_endpoint:'
+    );
+    await expect(read(memoryOnly, 'reference_context')).resolves.toBe(false);
+    await expect(servedModelAcceptsContext('memory_context', { endpointName: ' ' })).resolves.toBe(false);
+  });
+
   it('enables managed Genie only when the served artifact itself declares its scope', async () => {
     await expect(
       servedModelSupportsGenieMcp({

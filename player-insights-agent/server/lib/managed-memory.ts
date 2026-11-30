@@ -238,6 +238,16 @@ export interface BoundaryDeps {
  * name is refused rather than used, because whoever owns it could read every
  * person's memories.
  */
+const AGENT_MEMORY_OFF =
+  'Agent Memory is not turned on for this workspace. A workspace admin can turn it on under Previews; the app picks it up within a minute.';
+
+/** Whether a failure means the workspace has not enabled Agent Memory at all. */
+export function agentMemoryUnavailable(error: unknown): boolean {
+  const status = error instanceof MemoryStoreError ? error.status : null;
+  const message = (error as Error)?.message ?? '';
+  return status === 501 || /FEATURE_DISABLED|not enabled|is disabled|ENDPOINT_NOT_FOUND|No API found/i.test(message);
+}
+
 export async function verifyMemoryStoreBoundary(deps: BoundaryDeps): Promise<MemoryStoreBoundary> {
   const storeId = memoryStoreId(deps.env);
   if (!storeId) {
@@ -259,6 +269,7 @@ export async function verifyMemoryStoreBoundary(deps: BoundaryDeps): Promise<Mem
   try {
     store = record(await request({ method: 'GET', path: storePath(storeId) }));
   } catch (error) {
+    if (agentMemoryUnavailable(error)) return { ok: false, storeId, reason: AGENT_MEMORY_OFF };
     if (!(error instanceof MemoryStoreError) || error.status !== 404) {
       return { ok: false, storeId, reason: `The memory store could not be read: ${(error as Error).message}` };
     }
@@ -276,6 +287,7 @@ export async function verifyMemoryStoreBoundary(deps: BoundaryDeps): Promise<Mem
       );
       created = true;
     } catch (createError) {
+      if (agentMemoryUnavailable(createError)) return { ok: false, storeId, reason: AGENT_MEMORY_OFF };
       return {
         ok: false,
         storeId,

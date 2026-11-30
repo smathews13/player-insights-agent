@@ -128,6 +128,7 @@ from documents import (
 from evidence import Verdict, refusal_guidance
 from llm_usage import record_llm_usage
 from memory_context import memory_message, read_memory_context
+from reference_context import read_reference_context, reference_message
 from route_disclosure import RouteLedger, failure_guidance
 from semantic_retrieval import (
     SEARCH_SEMANTICS_TOOL,
@@ -6831,6 +6832,10 @@ Tables available to this analysis, with their columns:
         _memory_note.set(memory_note)
         if recalled:
             mlflow.update_current_trace(tags={"pia.memory.entries": str(len(recalled))})
+        references = read_reference_context(custom_inputs)
+        reference_note = reference_message(references)
+        if references:
+            mlflow.update_current_trace(tags={"pia.reference.entries": str(len(references))})
         # The whole conversation, within a budget, replaces the last-12-messages cut
         # whenever the app sends it. Without it nothing changes.
         carried = parse_prior_turns(
@@ -6874,6 +6879,7 @@ Tables available to this analysis, with their columns:
             ),
             revision_note=revision_note,
             memory_context=memory_note,
+            reference_context=reference_note,
         )
         # The id costs only a hash (see `_plan_id`), so the comparison is made
         # first and the plan is only discovered when the answer will be a plan.
@@ -6932,6 +6938,7 @@ Tables available to this analysis, with their columns:
                 approved_recommended=approved_primary,
                 revision_note="",
                 memory_context=discovery_request.memory_context,
+                reference_context=discovery_request.reference_context,
             )
 
         run_id = uuid.uuid4().hex

@@ -67,6 +67,11 @@ export function MemoryPanel({
         change what data you can see, and the question you ask always wins over a saved preference.
       </p>
       {overview.status !== 'on' && overview.detail ? <p className="memory-panel-note">{overview.detail}</p> : null}
+      {overview.status === 'on' && overview.applied === false ? (
+        <p className="memory-panel-note">
+          What you save is kept now. It starts shaping answers once this app’s agent is next updated.
+        </p>
+      ) : null}
       <p className="memory-panel-scope">{overview.scope}</p>
       {canSave ? (
         <form

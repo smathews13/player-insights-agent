@@ -194,17 +194,18 @@ describe('Settings modal', () => {
       'Projects 7- and 30-day costs from configurable usage assumptions.',
       'Adds an administrator-only Contract tab for comparing backend handoff fields with the frontend validators and reviewing recent handoff failures.',
       'Runs repeatable evaluation suites against saved test questions.',
-      'Lets each person save answer preferences that later questions use, without changing whose data access a question uses.',
+      'On by default. Lets each person save answer preferences that later questions use, without changing whose data access a question uses.',
+      'On by default. Gives each question the descriptions of the tables it most likely needs, from Lakebase, limited to tables the asker can see.',
     ]) {
       expect(featureTable).toContain(description);
     }
-    expect(featureTable.match(/class="settings-row-note"/g) ?? []).toHaveLength(9);
+    expect(featureTable.match(/class="settings-row-note"/g) ?? []).toHaveLength(10);
   });
 
   it('aligns every Experimental row through table cells and one control wrapper', () => {
     const markup = render('experimental');
-    expect(markup.match(/class="exp-feature-status"/g) ?? []).toHaveLength(9);
-    expect(markup.match(/class="exp-feature-control-inner"/g) ?? []).toHaveLength(9);
+    expect(markup.match(/class="exp-feature-status"/g) ?? []).toHaveLength(10);
+    expect(markup.match(/class="exp-feature-control-inner"/g) ?? []).toHaveLength(10);
     expect(markup.match(/class="exp-feature-status-column"/g) ?? []).toHaveLength(1);
     expect(markup.match(/class="exp-feature-control-column"/g) ?? []).toHaveLength(1);
     expect(SETTINGS_STYLES).toMatch(
@@ -221,13 +222,14 @@ describe('Settings modal', () => {
   it('puts a distinct icon, title, then one shared Experimental badge on every feature', () => {
     const markup = render('experimental');
     const badges = markup.split('experimental-pane-badge').length - 1;
-    expect(badges).toBe(9);
+    expect(badges).toBe(10);
     const rows = markup.match(/<tr(?: [^>]*)?>[\s\S]*?<\/tr>/g) ?? [];
     for (const [feature, kind, iconName] of [
       ['AI Gateway', 'ai-gateway', 'lucide-route'],
       ['Egress controls panel', 'egress-controls', 'lucide-network'],
       ['Genie MCP', 'genie-mcp', 'lucide-bot'],
       ['Memory', 'memory', 'lucide-notebook-pen'],
+      ['Reference search', 'search', 'lucide-text-search'],
       ['Notebook agent sync', 'notebook-agent-sync', 'lucide-notebook-tabs'],
       ['Resource tags', 'resource-tags', 'lucide-tags'],
       ['Forecasting', 'forecasting', 'lucide-trending-up'],

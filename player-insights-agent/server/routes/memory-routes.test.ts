@@ -48,7 +48,7 @@ function harness(options: { enabled?: boolean; storeExists?: boolean; foreignOwn
     delete: (path: string, handler: Handler) => handlers.set(`DELETE ${path}`, handler),
   };
   const appkit = { lakebase: db, server: { extend: (register: (target: typeof app) => void) => register(app) } };
-  setupMemoryRoutes(appkit as unknown as InsightsAppKit, deps);
+  setupMemoryRoutes(appkit as unknown as InsightsAppKit, { ...deps, applied: () => Promise.resolve(true) });
 
   async function call(
     method: string,
