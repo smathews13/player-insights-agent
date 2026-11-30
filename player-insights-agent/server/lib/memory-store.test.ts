@@ -6,6 +6,7 @@ import {
   MEMORIES_PER_PERSON,
   MEMORY_TEXT_MAX,
   MemoryRefusal,
+  MemorySavePending,
   RECALL_LIMIT,
   clearMemories,
   forgetMemory,
@@ -70,9 +71,9 @@ describe('saving, listing and forgetting', () => {
     const db = fakeMemoryDb();
     const store = fakeMemoryStore();
     const saved = await saveMemory(db, store, ANA, ANA.email, 'Prefer bar charts.');
-    expect(await forgetMemory(db, store, BEN.email, saved.id)).toBe('not_found');
+    expect(await forgetMemory(db, store, BEN, saved.id)).toBe('not_found');
     expect(store.entries.size).toBe(1);
-    expect(await forgetMemory(db, store, ANA.email, saved.id)).toBe('removed');
+    expect(await forgetMemory(db, store, ANA, saved.id)).toBe('removed');
     expect(store.entries.size).toBe(0);
     expect(db.rows.size).toBe(0);
   });
@@ -105,7 +106,7 @@ describe('saving, listing and forgetting', () => {
     const store = fakeMemoryStore();
     const saved = await saveMemory(db, store, ANA, ANA.email, 'Prefer bar charts.');
     store.failures.remove = true;
-    expect(await forgetMemory(db, store, ANA.email, saved.id)).toBe('pending');
+    expect(await forgetMemory(db, store, ANA, saved.id)).toBe('pending');
     expect(db.rows.get(saved.id)?.state).toBe('deleting');
     expect((await recallMemories(db, store, ANA, ANA.email, 'chart')).memories).toEqual([]);
 
@@ -123,6 +124,60 @@ describe('saving, listing and forgetting', () => {
     await saveMemory(db, store, BEN, BEN.email, 'Prefer tables.');
     expect(await clearMemories(db, store, ANA.email)).toEqual({ removed: 2, pending: 0 });
     expect([...store.entries.values()].map((e) => e.content)).toEqual(['Prefer tables.']);
+  });
+
+  it('cannot forget a memory saved under another persona, and clears only the list the person is looking at', async () => {
+    const db = fakeMemoryDb();
+    const store = fakeMemoryStore();
+    const mine = await saveMemory(db, store, ANA, ANA.email, 'Prefer bar charts.');
+    const asPersona = await saveMemory(db, store, ANA_AS_PERSONA, ANA.email, 'Lead with the label total.');
+    expect(await forgetMemory(db, store, ANA, asPersona.id)).toBe('not_found');
+    expect(await clearMemories(db, store, ANA.email, { actorId: ANA.actorId })).toEqual({ removed: 1, pending: 0 });
+    expect(db.rows.has(mine.id)).toBe(false);
+    expect(db.rows.has(asPersona.id)).toBe(true);
+  });
+
+  it('does not bring back, or orphan, a memory deleted while its save was in flight', async () => {
+    const db = fakeMemoryDb();
+    const store = fakeMemoryStore();
+    store.duringCreate = async () => {
+      const [row] = [...db.rows.values()];
+      expect(await forgetMemory(db, store, ANA, row.memory_id)).toBe('removed');
+    };
+    await expect(saveMemory(db, store, ANA, ANA.email, 'Prefer bar charts.')).rejects.toThrow(
+      'removed while it was being saved'
+    );
+    expect(db.rows.size).toBe(0);
+    expect(store.entries.size).toBe(0);
+  });
+
+  it('says a save may have worked when the store cannot say either way', async () => {
+    const db = fakeMemoryDb();
+    const store = fakeMemoryStore();
+    store.failures.create = true;
+    store.failures.find = true;
+    await expect(saveMemory(db, store, ANA, ANA.email, 'Prefer bar charts.')).rejects.toThrow(MemorySavePending);
+    expect([...db.rows.values()].map((row) => row.state)).toEqual(['saving']);
+  });
+
+  it('erasure also removes entries the app lost track of, under every persona the person used', async () => {
+    const db = fakeMemoryDb();
+    const store = fakeMemoryStore();
+    db.personaHistory.set(ANA.email, [PERSONA.id]);
+    await saveMemory(db, store, BEN, BEN.email, 'Prefer tables.');
+    await store.create({
+      actorId: ANA_AS_PERSONA.actorId,
+      path: '/preferences/orphan.md',
+      content: 'x',
+      description: '',
+    });
+    await store.create({ actorId: ANA.actorId, path: '/preferences/orphan-2.md', content: 'y', description: '' });
+    await clearMemories(db, store, ANA.email);
+    expect([...store.entries.values()].map((e) => e.content)).toEqual(['Prefer tables.']);
+  });
+
+  it('strips invisible formatting characters from saved text', () => {
+    expect(memoryTextOrRefusal('Prefer\u202e bar\u200b charts.\u2028')).toBe('Prefer bar charts.');
   });
 
   it('marks everything for removal when the store cannot be reached', async () => {

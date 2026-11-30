@@ -20,6 +20,7 @@ const input = {
   token: 'caller-token',
   requestId: 'req-1',
 };
+const on = () => Promise.resolve(true);
 const references = [{ asset: 'c.s.players', title: 'c.s.players', text: 'Players.' }];
 const memories = [{ id: 'm1', text: 'Prefer weekly charts.' }];
 
@@ -31,7 +32,7 @@ beforeEach(() => {
 
 describe('Ask context', () => {
   it('sends nothing to a model version that does not read it', async () => {
-    const context = await gatherAskContext(client, input, { accepts: () => Promise.resolve(false) });
+    const context = await gatherAskContext(client, input, { accepts: () => Promise.resolve(false), enabled: on });
     expect(context).toEqual({ memories: undefined, references: undefined });
     expect(retrieveReferences).not.toHaveBeenCalled();
     expect(memoryRuntime).not.toHaveBeenCalled();
@@ -42,7 +43,7 @@ describe('Ask context', () => {
     const context = await gatherAskContext(
       client,
       { ...input, persona: { id: 'analyst', displayName: 'Analyst' } },
-      { accepts: () => Promise.resolve(true), visible }
+      { accepts: () => Promise.resolve(true), visible, enabled: on }
     );
     expect(context).toEqual({ memories, references });
     const check = retrieveReferences.mock.calls[0][2] as (asset: string) => Promise<boolean>;
@@ -50,15 +51,27 @@ describe('Ask context', () => {
     expect(visible).toHaveBeenCalledWith('caller-token', 'user:ana@example.com|persona:analyst', 'c.s.players');
   });
 
+  it('does not wait on the model config for a feature that is off', async () => {
+    const accepts = vi.fn(() => Promise.resolve(true));
+    const context = await gatherAskContext(client, input, { accepts, enabled: () => Promise.resolve(false) });
+    expect(context).toEqual({ memories: undefined, references: undefined });
+    expect(accepts).not.toHaveBeenCalled();
+  });
+
   it('sends each kind the model reads, independently', async () => {
     const context = await gatherAskContext(client, input, {
       accepts: (kind) => Promise.resolve(kind === 'reference_context'),
+      enabled: on,
     });
     expect(context).toEqual({ memories: undefined, references });
   });
 
   it('skips references without a caller credential to check them against', async () => {
-    const context = await gatherAskContext(client, { ...input, token: null }, { accepts: () => Promise.resolve(true) });
+    const context = await gatherAskContext(
+      client,
+      { ...input, token: null },
+      { accepts: () => Promise.resolve(true), enabled: on }
+    );
     expect(context.references).toBeUndefined();
     expect(retrieveReferences).not.toHaveBeenCalled();
   });
@@ -67,7 +80,11 @@ describe('Ask context', () => {
     retrieveReferences.mockReturnValue(new Promise(() => undefined));
     recallMemories.mockRejectedValue(new Error('store down'));
     const started = Date.now();
-    const context = await gatherAskContext(client, input, { accepts: () => Promise.resolve(true), deadlineMs: 30 });
+    const context = await gatherAskContext(client, input, {
+      accepts: () => Promise.resolve(true),
+      deadlineMs: 30,
+      enabled: on,
+    });
     expect(Date.now() - started).toBeLessThan(1_000);
     expect(context).toEqual({ memories: undefined, references: undefined });
   });

@@ -29,6 +29,7 @@ from preflight import (
     DIRTY_SUFFIX,
     WideningCheckUnavailable,
     genie_curated_tables,
+    granted_tables,
     newly_granted_tables,
     resolve_build_stamp,
     resolve_declared_manifest,
@@ -69,6 +70,10 @@ bound_host_metadata_probe()
 # for is an environment variable that went missing, so the approval cannot be one
 # more piece of shell state.
 ALLOW_WIDENING = "--allow-widening" in sys.argv[1:]
+# Set by model_update.py, which runs with nobody watching: the serving version
+# this release replaces. The manifest must then match that version's exactly,
+# in both directions, and an unreadable comparison refuses rather than warns.
+UNATTENDED_FROM_VERSION = os.getenv("PLAYER_INSIGHTS_UNATTENDED_FROM_VERSION", "").strip()
 # Which identity the served version runs its data calls as. Resolved once, here,
 # because this is the only moment the resources named below and the client the
 # agent builds are in one process. Fails closed.
@@ -100,8 +105,20 @@ mlflow.set_experiment(experiment_id=existing_experiment.experiment_id)
 # short manifest produces an endpoint that advertises tables it cannot read.
 workspace = WorkspaceClient()
 manifest, manifest_notes = resolve_declared_manifest(settings, workspace)
-space_fingerprint_records = records_from_genie(settings, workspace, genie_curated_tables)
-space_fingerprints = dumps_space_fingerprints(space_fingerprint_records)
+try:
+    space_fingerprint_records = records_from_genie(settings, workspace, genie_curated_tables)
+    space_fingerprints = dumps_space_fingerprints(space_fingerprint_records)
+except Exception as error:  # noqa: BLE001 - only an unattended update may fall back
+    inherited = os.getenv("PLAYER_INSIGHTS_BASE_SPACE_FINGERPRINTS", "")
+    if not UNATTENDED_FROM_VERSION:
+        raise
+    # The serving version's fingerprints describe the same spaces this update
+    # keeps; reading the spaces' definitions can need more than the app holds.
+    print(
+        f"NOTE: Genie spaces could not be fingerprinted ({error}); keeping the serving version's."
+    )
+    space_fingerprint_records = []
+    space_fingerprints = inherited
 if space_fingerprint_records:
     print(
         "Genie space fingerprints: "
@@ -153,6 +170,22 @@ for note in manifest_notes:
 # single run, so compare against what Unity Catalog says the live version was
 # granted and require the difference to be stated. Narrowing passes without a
 # flag: it takes access away, and it announces itself.
+if UNATTENDED_FROM_VERSION:
+    try:
+        served_tables = granted_tables(workspace, model_name, int(UNATTENDED_FROM_VERSION))
+    except Exception as error:  # noqa: BLE001 - unattended: no comparison, no release
+        raise SystemExit(
+            f"Refusing the update: the tables version {UNATTENDED_FROM_VERSION} declares could "
+            f"not be read ({error}), so nothing confirms this release reaches the same tables."
+        ) from error
+    added = sorted(set(manifest) - set(served_tables))
+    dropped = sorted(set(served_tables) - set(manifest))
+    if not served_tables or added or dropped:
+        raise SystemExit(
+            "Refusing the update: it would change which tables the agent can read "
+            f"({len(added)} added, {len(dropped)} no longer reachable) compared with version "
+            f"{UNATTENDED_FROM_VERSION}. A model release run by a person is needed for that."
+        )
 try:
     previous_version, newly_granted, no_longer_granted = newly_granted_tables(
         workspace, model_name, manifest

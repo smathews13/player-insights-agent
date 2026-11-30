@@ -15,7 +15,8 @@ export interface ModelUpdate {
 }
 
 export interface ModelUpdateOverview {
-  accepts: boolean;
+  /** Null when the app could not read the served model's configuration. */
+  accepts: boolean | null;
   update: ModelUpdate | null;
 }
 
@@ -31,7 +32,8 @@ export function updateInProgress(overview: ModelUpdateOverview | null): boolean 
 
 /** Whether turning on Agent Memory or Agent Search runs an update the administrator must accept. */
 export function turningOnRunsUpdate(overview: ModelUpdateOverview | null): boolean {
-  return !overview?.accepts && !updateInProgress(overview);
+  if (!overview) return true;
+  return overview.accepts === false && !updateInProgress(overview);
 }
 
 export async function fetchModelUpdateOverview(): Promise<ModelUpdateOverview | null> {
@@ -65,6 +67,9 @@ export function modelUpdateSentence(overview: ModelUpdateOverview | null, featur
       ? `The agent model was updated to version ${update.toVersion} and uses this now.`
       : '';
   }
+  if (overview.accepts === null) {
+    return 'The app cannot read the agent model’s configuration right now, so it cannot tell whether answers use this yet.';
+  }
   if (update?.status === 'rolled_back') {
     return `The agent model update was rolled back, so answers do not use this yet. ${update.detail}`.trim();
   }
@@ -76,5 +81,5 @@ export function modelUpdateSentence(overview: ModelUpdateOverview | null, featur
 
 /** Whether to offer starting the update again. */
 export function offersRetry(overview: ModelUpdateOverview | null, featureOn: boolean): boolean {
-  return Boolean(overview && featureOn && !overview.accepts && !updateInProgress(overview));
+  return Boolean(overview && featureOn && overview.accepts === false && !updateInProgress(overview));
 }

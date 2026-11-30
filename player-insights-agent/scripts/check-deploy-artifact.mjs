@@ -78,6 +78,12 @@ function main() {
       path.basename(file)
     )
   );
+  // The platform installs Python dependencies from these at the root, as it does npm's.
+  installManifests.push(
+    ...['requirements.txt', 'pyproject.toml']
+      .map((name) => path.join(deployDir, name))
+      .filter((file) => existsSync(file))
+  );
   if (installManifests.length > 0) {
     fail(
       findings,

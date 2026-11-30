@@ -19,7 +19,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { appTable } from '../../shared/app-schema';
-import { forgetBakedModelConfig, servedModelAcceptsContext } from './baked-model-config';
+import { forgetBakedModelConfig, servedModelContextSupport } from './baked-model-config';
 import type { LakebaseReader } from './lakebase-store';
 import { appMemoryRequest, readAppPrincipal, type MemoryRequest } from './managed-memory';
 
@@ -28,7 +28,12 @@ export const MODEL_UPDATE_SOURCE_DIR = 'model-update';
 export const MODEL_UPDATE_REQUIREMENTS = 'update-requirements.txt';
 export const RESULT_PREFIX = 'PIA_MODEL_UPDATE ';
 export const POLL_EVERY_MS = 30_000;
-const STALE_AFTER_MS = 3 * 60 * 60_000;
+/** A row still starting after this lost its process mid-upload. */
+const STARTING_STALE_MS = 15 * 60_000;
+/** The run's own limit, plus a margin; a run unreadable past this is given up on. */
+export const RUN_TIMEOUT_S = 4 * 60 * 60;
+const RUNNING_STALE_MS = (RUN_TIMEOUT_S + 60 * 60) * 1000;
+const REQUEST_TIMEOUT_MS = 60_000;
 
 export type ModelUpdateStatus = 'starting' | 'running' | 'succeeded' | 'failed' | 'rolled_back' | 'blocked';
 
@@ -47,8 +52,8 @@ export interface ModelUpdate {
 }
 
 export interface ModelUpdateOverview {
-  /** Whether the served version already reads saved preferences and table references. */
-  accepts: boolean;
+  /** Whether the served version reads saved preferences and table references; null when it cannot be told. */
+  accepts: boolean | null;
   update: ModelUpdate | null;
 }
 
@@ -62,7 +67,7 @@ export interface ModelUpdateDeps {
   env?: NodeJS.ProcessEnv;
   sources?: () => Promise<SourceFile[]>;
   appPrincipal?: () => Promise<{ applicationId: string }>;
-  accepts?: () => Promise<boolean>;
+  accepts?: () => Promise<boolean | null>;
   now?: () => number;
 }
 
@@ -70,7 +75,7 @@ type Db = LakebaseReader['lakebase'];
 
 export const UPDATE_PERMISSION_MISSING =
   'The app cannot update its agent model yet. Run the upgrade notebook once: it gives the app permission to ' +
-  'update its serving endpoint and model. Then turn the feature on again.';
+  'update its serving endpoint and model. Then choose Update the agent model now.';
 
 const TERMINAL: readonly ModelUpdateStatus[] = ['succeeded', 'failed', 'rolled_back', 'blocked'];
 
@@ -103,6 +108,11 @@ async function ensureTable(db: Db): Promise<void> {
     started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     finished_at TIMESTAMPTZ
   )`);
+  // At most one update in flight, enforced by the database rather than by a read-then-write.
+  await db.query(
+    `CREATE UNIQUE INDEX IF NOT EXISTS model_updates_one_in_flight ON ${MODEL_UPDATES} ((true))
+      WHERE status IN ('starting', 'running')`
+  );
   tableReady = db;
 }
 
@@ -143,7 +153,7 @@ async function finish(
     `UPDATE ${MODEL_UPDATES} SET status = $2, detail = COALESCE($3, detail),
        to_version = COALESCE($4, to_version), from_version = COALESCE($5, from_version),
        finished_at = CASE WHEN $2 IN ('succeeded', 'failed', 'rolled_back', 'blocked') THEN now() ELSE finished_at END
-     WHERE id = $1`,
+     WHERE id = $1 AND status IN ('starting', 'running')`,
     [id, status, fields.detail ?? null, fields.toVersion ?? null, fields.fromVersion ?? null]
   );
 }
@@ -208,27 +218,38 @@ async function upload(request: MemoryRequest, directory: string, files: SourceFi
   const queue = [...files];
   const worker = async () => {
     for (let file = queue.shift(); file; file = queue.shift()) {
-      await request({
-        method: 'POST',
-        path: '/api/2.0/workspace/import',
-        body: {
-          path: `${directory}/${file.relative}`,
-          format: 'RAW',
-          overwrite: true,
-          content: file.content.toString('base64'),
-        },
-        timeoutMs: 30_000,
-      });
+      const body = {
+        path: `${directory}/${file.relative}`,
+        format: 'RAW',
+        overwrite: true,
+        content: file.content.toString('base64'),
+      };
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          await request({ method: 'POST', path: '/api/2.0/workspace/import', body, timeoutMs: REQUEST_TIMEOUT_MS });
+          break;
+        } catch (error) {
+          if (attempt >= 3) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+        }
+      }
     }
   };
   await Promise.all(Array.from({ length: 6 }, worker));
 }
 
-export function runSubmission(directory: string, endpoint: string, buildSha: string): Record<string, unknown> {
+export function runSubmission(
+  directory: string,
+  endpoint: string,
+  buildSha: string,
+  updateId: string
+): Record<string, unknown> {
   const workspace = `/Workspace${directory}`;
   return {
     run_name: 'Player Insights Agent model update',
-    timeout_seconds: 2 * 60 * 60,
+    // A submit retried after a timeout finds the run it already started instead of starting another.
+    idempotency_token: `pia-model-update-${updateId}`,
+    timeout_seconds: RUN_TIMEOUT_S,
     tasks: [
       {
         task_key: 'model_update',
@@ -260,11 +281,11 @@ export async function startModelUpdate(
   const db = client.lakebase;
   const request = deps.request ?? appMemoryRequest;
   await ensureTable(db);
+  // Settles a stale in-flight row first, so a lost one cannot block every later update.
+  await refreshModelUpdate(client, deps).catch(() => null);
   const inserted = await db.query(
-    `INSERT INTO ${MODEL_UPDATES} (status, requested_by, kinds)
-     SELECT 'starting', $1, $2::text[]
-      WHERE NOT EXISTS (SELECT 1 FROM ${MODEL_UPDATES} WHERE status IN ('starting', 'running'))
-     RETURNING *`,
+    `INSERT INTO ${MODEL_UPDATES} (status, requested_by, kinds) VALUES ('starting', $1, $2::text[])
+     ON CONFLICT DO NOTHING RETURNING *`,
     [input.requestedBy, input.kinds]
   );
   if (!inserted.rows[0]) return (await latestModelUpdate(db)) as ModelUpdate;
@@ -283,14 +304,23 @@ export async function startModelUpdate(
       throw new Error('this app build does not carry the model update sources; deploy it from Git again');
     }
     await upload(request, directory, files);
-    const submitted = record(
-      await request({
-        method: 'POST',
-        path: '/api/2.1/jobs/runs/submit',
-        body: runSubmission(directory, ready.endpoint, ready.buildSha),
-        timeoutMs: 30_000,
-      })
-    );
+    const submission = runSubmission(directory, ready.endpoint, ready.buildSha, id);
+    let submitted: Record<string, unknown> = {};
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        submitted = record(
+          await request({
+            method: 'POST',
+            path: '/api/2.1/jobs/runs/submit',
+            body: submission,
+            timeoutMs: REQUEST_TIMEOUT_MS,
+          })
+        );
+        break;
+      } catch (error) {
+        if (attempt >= 3) throw error;
+      }
+    }
     const runId = text(submitted.run_id);
     if (!runId) throw new Error('the job service accepted the run but returned no run id');
     let runUrl: string | null = null;
@@ -304,7 +334,8 @@ export async function startModelUpdate(
       // The link is a convenience; the run id is enough to track it.
     }
     await db.query(
-      `UPDATE ${MODEL_UPDATES} SET status = 'running', run_id = $2, run_url = $3, from_version = $4 WHERE id = $1`,
+      `UPDATE ${MODEL_UPDATES} SET status = 'running', run_id = $2, run_url = $3, from_version = $4
+        WHERE id = $1 AND status = 'starting'`,
       [id, runId, runUrl, ready.fromVersion]
     );
     console.log(
@@ -345,9 +376,12 @@ export async function refreshModelUpdate(
   const db = client.lakebase;
   const request = deps.request ?? appMemoryRequest;
   const current = await latestModelUpdate(db);
+  const age = current ? (deps.now ?? Date.now)() - Date.parse(current.startedAt) : 0;
   if (!current || TERMINAL.includes(current.status) || !current.runId) {
-    if (current?.status === 'starting' && (deps.now ?? Date.now)() - Date.parse(current.startedAt) > STALE_AFTER_MS) {
-      await finish(db, current.id, 'failed', { detail: 'The model update never started its run.' });
+    if (current?.status === 'starting' && age > STARTING_STALE_MS) {
+      await finish(db, current.id, 'failed', {
+        detail: 'The model update stopped before its run started, likely because the app restarted. Try again.',
+      });
       return latestModelUpdate(db);
     }
     return current;
@@ -357,6 +391,12 @@ export async function refreshModelUpdate(
     run = record(await request({ method: 'GET', path: '/api/2.1/jobs/runs/get', query: { run_id: current.runId } }));
   } catch (error) {
     console.warn(`[model-update] Could not read run ${current.runId}: ${message(error)}`);
+    if (age > RUNNING_STALE_MS) {
+      await finish(db, current.id, 'failed', {
+        detail: `The update run could not be read for longer than it may run (${message(error)}). Check it in Jobs before trying again.`,
+      });
+      return latestModelUpdate(db);
+    }
     return current;
   }
   const state = record(run.state);
@@ -400,20 +440,29 @@ export async function readModelUpdateOverview(
   client: LakebaseReader,
   deps: ModelUpdateDeps = {}
 ): Promise<ModelUpdateOverview> {
-  const accepts =
-    deps.accepts ??
-    (async () =>
-      (await servedModelAcceptsContext('memory_context')) && (await servedModelAcceptsContext('reference_context')));
-  const [update, served] = await Promise.all([
-    refreshModelUpdate(client, deps).catch(() => null),
-    accepts().catch(() => false),
-  ]);
+  const accepts = deps.accepts ?? (() => servedModelReadsContext());
+  // In order: a run that just finished clears the cached model config before it is read again.
+  const update = await refreshModelUpdate(client, deps).catch(() => null);
+  const served = await accepts().catch(() => null);
   return { accepts: served, update };
 }
 
-/** Whether turning a context feature on needs the administrator to accept an update. */
+/** True or false when the served model's config says; null when it could not be read. */
+export async function servedModelReadsContext(): Promise<boolean | null> {
+  const support = await Promise.all([
+    servedModelContextSupport('memory_context'),
+    servedModelContextSupport('reference_context'),
+  ]);
+  if (support.includes(null)) return null;
+  return support.every(Boolean);
+}
+
+/**
+ * Whether turning a context feature on needs the administrator to accept an
+ * update: only when the served model is known not to read it and none is running.
+ */
 export function needsUpdate(overview: ModelUpdateOverview): boolean {
-  return !overview.accepts && overview.update?.status !== 'running' && overview.update?.status !== 'starting';
+  return overview.accepts === false && overview.update?.status !== 'running' && overview.update?.status !== 'starting';
 }
 
 /** Follow a running update in the background. Returns a stop function. */

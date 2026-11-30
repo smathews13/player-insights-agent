@@ -15,10 +15,12 @@ import { z } from 'zod';
 import { servedModelAcceptsContext } from '../lib/baked-model-config';
 import { attachedExecution } from '../lib/execution-credential';
 import { memoryScopeFor, type MemoryScope } from '../lib/memory-scope';
-import { memoryRuntime, type MemoryRuntimeDeps } from '../lib/memory-runtime';
+import { AGENT_MEMORY_OFF } from '../lib/managed-memory';
+import { MEMORY_OFF_DETAIL, memoryRuntime, type MemoryRuntime, type MemoryRuntimeDeps } from '../lib/memory-runtime';
 import {
   MEMORY_TEXT_MAX,
   MemoryRefusal,
+  MemorySavePending,
   clearMemories,
   forgetMemory,
   listMemories,
@@ -54,6 +56,18 @@ function refuseUnidentified(res: Response): void {
   res.status(401).json({ error: 'identity_required', detail: 'Sign in to see your saved preferences.' });
 }
 
+export const MEMORY_UNAVAILABLE =
+  'Saved preferences are unavailable right now. An administrator can find the reason in the app logs.';
+
+/** What a person may read about why memory is not on: the two actionable reasons, and nothing raw. */
+function publicDetail(runtime: MemoryRuntime): string {
+  if (runtime.status === 'on') return '';
+  const detail = runtime.detail;
+  if (detail === MEMORY_OFF_DETAIL || detail === AGENT_MEMORY_OFF) return detail;
+  if (detail) console.warn(`[memory] Saved preferences are unavailable: ${detail}`);
+  return MEMORY_UNAVAILABLE;
+}
+
 function storeFailure(res: Response, action: string, error: unknown): void {
   console.warn(`[memory] ${action} failed: ${(error as Error).message}`);
   res.status(503).json({ error: 'memory_unavailable', detail: `${action} failed. Nothing was changed; try again.` });
@@ -78,7 +92,7 @@ export function setupMemoryRoutes(
         const memories = runtime.client ? await listMemories(appkit.lakebase, runtime.client, scope, email) : [];
         res.json({
           status: runtime.status,
-          detail: runtime.status === 'on' ? '' : runtime.detail,
+          detail: publicDetail(runtime),
           scope: scope.label,
           recall: await readRecallEnabled(appkit.lakebase, email),
           // False until the served model version reads saved preferences.
@@ -106,12 +120,16 @@ export function setupMemoryRoutes(
       const email = scope.email;
       const runtime = await memoryRuntime(appkit, deps);
       if (runtime.status !== 'on') {
-        res.status(409).json({ error: 'memory_off', detail: runtime.detail });
+        res.status(409).json({ error: 'memory_off', detail: publicDetail(runtime) });
         return;
       }
       try {
         res.status(201).json(await saveMemory(appkit.lakebase, runtime.client, scope, email, parsed.data.text));
       } catch (error) {
+        if (error instanceof MemorySavePending) {
+          res.status(202).json({ state: 'pending', detail: error.message });
+          return;
+        }
         if (error instanceof MemoryRefusal) {
           res.status(400).json({ error: 'memory_refused', detail: error.message });
           return;
@@ -153,14 +171,13 @@ export function setupMemoryRoutes(
         res.status(404).json({ error: 'not_found', detail: 'That saved preference was not found.' });
         return;
       }
-      const email = scope.email;
       try {
         const runtime = await memoryRuntime(appkit, deps, { storeWhenOff: true });
         if (!runtime.client) {
-          res.status(503).json({ error: 'memory_unavailable', detail: runtime.detail });
+          res.status(503).json({ error: 'memory_unavailable', detail: publicDetail(runtime) });
           return;
         }
-        const outcome = await forgetMemory(appkit.lakebase, runtime.client, email, memoryId);
+        const outcome = await forgetMemory(appkit.lakebase, runtime.client, scope, memoryId);
         if (outcome === 'not_found') {
           res.status(404).json({ error: 'not_found', detail: 'That saved preference was not found.' });
           return;
@@ -181,7 +198,7 @@ export function setupMemoryRoutes(
       const email = scope.email;
       try {
         const runtime = await memoryRuntime(appkit, deps, { storeWhenOff: true });
-        const outcome = await clearMemories(appkit.lakebase, runtime.client, email);
+        const outcome = await clearMemories(appkit.lakebase, runtime.client, email, { actorId: scope.actorId });
         res.status(outcome.pending > 0 ? 202 : 200).json(outcome);
       } catch (error) {
         storeFailure(res, 'Clearing your saved preferences', error);

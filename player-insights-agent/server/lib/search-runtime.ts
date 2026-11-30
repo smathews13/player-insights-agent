@@ -18,7 +18,13 @@ import { readSearchEnabled } from './experimental-settings-store';
 import type { LakebaseReader } from './lakebase-store';
 import { appMemoryRequest, type MemoryRequest } from './managed-memory';
 import { declaredTables, embedTexts, embeddingEndpoint, refreshCorpus } from './reference-corpus';
-import { REFERENCE_STATE, prepareSearch, queryReferences, type SearchSetup } from './reference-search';
+import {
+  REFERENCE_DOCUMENTS,
+  REFERENCE_STATE,
+  prepareSearch,
+  queryReferences,
+  type SearchSetup,
+} from './reference-search';
 
 export const REFRESH_EVERY_MS = 6 * 60 * 60_000;
 export const RETRY_EVERY_MS = 10 * 60_000;
@@ -64,6 +70,8 @@ function message(error: unknown): string {
 
 async function servedModelTables(): Promise<string[]> {
   const entries = await readBakedModelConfig();
+  // Unreadable is not the same as "declares nothing": the corpus must not be emptied over it.
+  if (entries.length === 0) throw new Error("the served model's configuration could not be read");
   return declaredTables(
     entries.filter((entry) => entry.key === 'declared_manifest' || entry.key === 'tables').map((entry) => entry.value)
   );
@@ -132,12 +140,19 @@ async function writeState(
   );
 }
 
+async function renewLease(client: LakebaseReader): Promise<void> {
+  await client.lakebase.query(
+    `UPDATE ${appTable(REFERENCE_STATE)} SET lease_until = now() + interval '20 minutes' WHERE id = $1`,
+    [STATE_ID]
+  );
+}
+
 async function takeLease(client: LakebaseReader): Promise<boolean> {
   await client.lakebase.query(`INSERT INTO ${appTable(REFERENCE_STATE)} (id) VALUES ($1) ON CONFLICT (id) DO NOTHING`, [
     STATE_ID,
   ]);
   const { rows } = await client.lakebase.query(
-    `UPDATE ${appTable(REFERENCE_STATE)} SET lease_until = now() + interval '10 minutes'
+    `UPDATE ${appTable(REFERENCE_STATE)} SET lease_until = now() + interval '20 minutes'
       WHERE id = $1 AND (lease_until IS NULL OR lease_until < now()) RETURNING id`,
     [STATE_ID]
   );
@@ -158,10 +173,15 @@ export async function runSearchMaintenance(client: LakebaseReader, deps: SearchD
   if (!(await (deps.enabled ?? readSearchEnabled)(client))) {
     return readSearchStatus(client, { ...deps, enabled: () => Promise.resolve(false) });
   }
-  const setup = await prepareSearch(client.lakebase);
+  // Concurrent first starts can trip over each other's IF NOT EXISTS; one retry settles it.
+  let setup = await prepareSearch(client.lakebase);
+  if (!setup.ok) setup = await prepareSearch(client.lakebase);
   if (!setup.ok) {
+    console.warn(`[search] Reference search setup failed: ${setup.detail}`);
+    const before = await readSearchStatus(client, deps);
+    // A failure here must not take down a corpus another pass built and is serving.
+    if (before.state === 'ready' && setupCache) return before;
     setupCache = null;
-    console.warn(`[search] Reference search is unavailable: ${setup.detail}`);
     try {
       await writeState(
         client,
@@ -179,11 +199,13 @@ export async function runSearchMaintenance(client: LakebaseReader, deps: SearchD
   try {
     const tables = await (deps.tables ?? servedModelTables)();
     if (tables.length === 0) {
+      // Nothing is declared, so nothing may be described: drop what an earlier manifest left.
+      await client.lakebase.query(`DELETE FROM ${appTable(REFERENCE_DOCUMENTS)}`);
       const detail =
         'The served model declares no tables yet, so there is nothing to search. This fills in on its own.';
       await writeState(
         client,
-        { state: 'empty', engine: setup.engine, entries: previous.entries, unreadable: 0, detail, built: false },
+        { state: 'empty', engine: setup.engine, entries: 0, unreadable: 0, detail, built: false },
         true
       );
       return readSearchStatus(client, deps);
@@ -192,13 +214,22 @@ export async function runSearchMaintenance(client: LakebaseReader, deps: SearchD
       request: deps.request ?? appMemoryRequest,
       tables,
       endpoint: deps.endpoint,
+      progress: () => renewLease(client),
     });
-    const detail = [unreadableDetail(result.unreadable), setup.note].filter(Boolean).join(' ');
+    let engine = setup.engine;
+    let note = setup.note;
+    if (result.bm25Error) {
+      // BM25 could not be built; questions answer with Postgres text search until a pass can build it.
+      engine = 'standard';
+      note = `The BM25 index could not be built, so keyword ranking uses Postgres text search for now: ${result.bm25Error}`;
+      setupCache = { ...setup, engine, textSchema: null, note };
+    }
+    const detail = [unreadableDetail(result.unreadable), note].filter(Boolean).join(' ');
     await writeState(
       client,
       {
         state: result.entries > 0 ? 'ready' : 'empty',
-        engine: setup.engine,
+        engine,
         entries: result.entries,
         unreadable: result.unreadable.length,
         detail,
@@ -301,7 +332,12 @@ export async function retrieveReferences(
   if (!setup || !question.trim()) return { status: 'unavailable', references: [] };
   try {
     const [embedding] = await withTimeout(
-      embedTexts(deps.request ?? appMemoryRequest, deps.endpoint ?? embeddingEndpoint(), [question.slice(0, 2_000)]),
+      embedTexts(
+        deps.request ?? appMemoryRequest,
+        deps.endpoint ?? embeddingEndpoint(),
+        [question.slice(0, 2_000)],
+        QUESTION_EMBED_TIMEOUT_MS
+      ),
       QUESTION_EMBED_TIMEOUT_MS,
       'Embedding the question'
     );

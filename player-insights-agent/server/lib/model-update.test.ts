@@ -114,7 +114,7 @@ describe('starting a model update', () => {
     );
     expect(imports.every((call) => call.body?.format === 'RAW' && call.body.overwrite === true)).toBe(true);
     expect(calls.find((call) => call.path === '/api/2.1/jobs/runs/submit')?.body).toEqual(
-      runSubmission(folder, 'agent-endpoint', SHA)
+      runSubmission(folder, 'agent-endpoint', SHA, '1')
     );
   });
 
@@ -210,6 +210,35 @@ describe('following a model update', () => {
     });
     expect(parseResult(`${RESULT_PREFIX}{"status":"weird"}`)).toBeNull();
     expect(parseResult('nothing here')).toBeNull();
+  });
+
+  it('gives up on an update whose process died, or whose run cannot be read past its limit', async () => {
+    const db = updatesDb();
+    const { request: base } = workspace();
+    db.rows.push({ id: '1', status: 'starting', requested_by: 'a', kinds: [], detail: '', started_at: new Date(0) });
+    const later = { now: () => 20 * 60_000 };
+    expect(await refreshModelUpdate(db.client, { request: base, ...later })).toMatchObject({ status: 'failed' });
+
+    await startModelUpdate(db.client, { requestedBy: 'a', kinds: ['memory'] }, deps(base));
+    const unreadable: MemoryRequest = () => Promise.reject(new Error('403 not allowed'));
+    const started = Date.parse('2026-11-30T20:00:00Z');
+    expect((await refreshModelUpdate(db.client, { request: unreadable, now: () => started + 60_000 }))?.status).toBe(
+      'running'
+    );
+    expect(
+      await refreshModelUpdate(db.client, { request: unreadable, now: () => started + 6 * 60 * 60_000 })
+    ).toMatchObject({ status: 'failed', detail: expect.stringContaining('403 not allowed') as string });
+  });
+
+  it('submits with a token tied to the update, so a retried submit cannot start a second run', () => {
+    expect(runSubmission('/Users/sp/x', 'ep', SHA, '7')).toMatchObject({
+      idempotency_token: 'pia-model-update-7',
+      timeout_seconds: 4 * 60 * 60,
+    });
+  });
+
+  it('starts nothing when it cannot tell whether the served model reads the context', () => {
+    expect(needsUpdate({ accepts: null, update: null })).toBe(false);
   });
 
   it('asks for acceptance only when the model needs an update and none is running', () => {

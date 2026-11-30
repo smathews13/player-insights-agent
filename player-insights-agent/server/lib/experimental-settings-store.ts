@@ -143,9 +143,9 @@ export async function readAiGatewayEnabled(client: LakebaseReader): Promise<bool
 }
 
 /**
- * Whether saving and recalling memories is on. On unless an administrator
- * turned it off. Off on an unreadable snapshot: it adds context to answers, so
- * an outage must not keep it running against a choice nobody could read.
+ * Whether saving and recalling memories is on. Off until an administrator
+ * turns it on, and off on an unreadable snapshot: it adds context to answers,
+ * so an outage must not keep it running against a choice nobody could read.
  */
 export async function readMemoryEnabled(client: LakebaseReader): Promise<boolean> {
   try {
@@ -156,7 +156,7 @@ export async function readMemoryEnabled(client: LakebaseReader): Promise<boolean
   }
 }
 
-/** Whether reference search is on. Same rules as {@link readMemoryEnabled}. */
+/** Whether Agent Search is on. Same rules as {@link readMemoryEnabled}. */
 export async function readSearchEnabled(client: LakebaseReader): Promise<boolean> {
   try {
     return (await readExperimentalSettings(client)).settings.search === true;

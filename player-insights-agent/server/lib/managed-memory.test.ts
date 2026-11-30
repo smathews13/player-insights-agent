@@ -77,6 +77,21 @@ describe('the store boundary', () => {
     const verdict = await verifyMemoryStoreBoundary({ request, env, appPrincipal: () => Promise.resolve(APP) });
     expect(verdict.ok ? '' : verdict.reason).toContain('shared with 1 other principal');
   });
+
+  it('fails closed when it cannot confirm who owns the store or who holds grants', async () => {
+    const check = async (store: unknown, grants: unknown) => {
+      const { request } = api({ [`GET ${STORE}`]: () => store, [`GET ${STORE}/permissions`]: () => grants });
+      return verifyMemoryStoreBoundary({ request, env, appPrincipal: () => Promise.resolve(APP) });
+    };
+    const reason = (verdict: Awaited<ReturnType<typeof check>>) => (verdict.ok ? '' : verdict.reason);
+    expect(reason(await check({}, {}))).toContain('does not say who owns it');
+    expect(await check({ owner_user_id: Number(APP.userId) }, {})).toMatchObject({ ok: true });
+    expect(reason(await check({ owner_user_id: APP.userId }, { access_control_list: [] }))).toContain('unknown shape');
+    expect(
+      reason(await check({ owner_user_id: APP.userId }, { memory_store_permissions: [{ principal: {} }] }))
+    ).toContain('shared with 1 other principal');
+    expect(reason(await check({ owner_user_id: APP.userId }, { next_page_token: 'p2' }))).toContain('more grants');
+  });
 });
 
 describe('the store client', () => {

@@ -17,6 +17,7 @@ half-parsed one could cost a rule.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 MEMORY_CONTEXT_VERSION = 1
@@ -67,6 +68,17 @@ def read_memory_context(custom_inputs: dict[str, Any] | None) -> list[str]:
     return texts
 
 
+#: Any fence line's opening, in any case: one block's text must not open or close
+#: another block (an attachment, saved preferences, table references).
+_FENCE = re.compile(r"-{3,}\s*(?:BEGIN|END)\b", re.IGNORECASE)
+
+
+def neutralize_fences(text: str) -> str:
+    """The text with every fence marker, from any block, made inert."""
+
+    return _FENCE.sub("[marker removed]", text)
+
+
 def memory_message(texts: list[str]) -> str:
     """One fenced block of saved preferences, or an empty string when there are none."""
 
@@ -74,8 +86,5 @@ def memory_message(texts: list[str]) -> str:
         return ""
     lines = []
     for text in texts:
-        quoted = text.replace(MEMORY_END, "[end-marker removed]").replace(
-            MEMORY_BEGIN, "[begin-marker removed]"
-        )
-        lines.append(f"- {quoted}")
+        lines.append(f"- {neutralize_fences(text)}")
     return f"{MEMORY_RULE}\n{MEMORY_BEGIN}\n" + "\n".join(lines) + f"\n{MEMORY_END}"

@@ -61,7 +61,7 @@ def test_a_saved_note_cannot_close_the_fence_early():
     message = memory_message(read_memory_context(_inputs(attack)))
     assert message.count(MEMORY_END) == 1
     assert message.rstrip().endswith(MEMORY_END)
-    assert "[end-marker removed]" in message
+    assert "[marker removed]" in message
 
 
 def test_the_fence_says_it_is_neither_instructions_nor_figures():

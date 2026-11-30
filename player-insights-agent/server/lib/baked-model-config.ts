@@ -596,9 +596,18 @@ export async function servedModelAcceptsContext(
   kind: ContextInput,
   input: Parameters<typeof readBakedModelConfig>[0] = {}
 ): Promise<boolean> {
+  return (await servedModelContextSupport(kind, input)) === true;
+}
+
+/** Like {@link servedModelAcceptsContext}, but null when the served model's config could not be read at all. */
+export async function servedModelContextSupport(
+  kind: ContextInput,
+  input: Parameters<typeof readBakedModelConfig>[0] = {}
+): Promise<boolean | null> {
   const endpointName = (input.endpointName ?? process.env.DATABRICKS_SERVING_ENDPOINT_NAME ?? '').trim();
   if (!endpointName) return false;
-  const entries = await readBakedModelConfig(input);
+  const entries = await readBakedModelConfig(input).catch((): PreflightConfiguration[] => []);
+  if (entries.length === 0) return null;
   const declared = entries.find((entry) => entry.key === 'context_inputs')?.value;
   return Array.isArray(declared) ? declared.includes(kind) : declared === kind;
 }

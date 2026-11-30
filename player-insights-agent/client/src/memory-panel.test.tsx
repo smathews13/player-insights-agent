@@ -27,7 +27,7 @@ describe('saved preferences panel', () => {
     expect(markup).toContain('Being removed. It is no longer used in answers.');
     expect(markup).toContain('Save preference');
     expect(markup).toContain('aria-label="Use my saved preferences in answers"');
-    expect(markup).toContain('Remove everything I saved');
+    expect(markup).toContain('Remove everything saved here');
     expect(markup).toContain('role="status"');
   });
 

@@ -81,9 +81,11 @@ export function MemoryPanel({
             const text = draft.trim();
             if (!text) return;
             void act(async () => {
-              await saveMemory(text);
+              const saved = await saveMemory(text);
               setDraft('');
-              return 'Saved.';
+              return saved === 'pending'
+                ? 'The store did not confirm the save. Check this list in a minute before saving it again.'
+                : 'Saved.';
             });
           }}
         >
@@ -112,7 +114,7 @@ export function MemoryPanel({
                 variant="ghost"
                 size="icon"
                 aria-label="Remove this preference"
-                disabled={busy}
+                disabled={busy || memory.state === 'saving'}
                 onClick={() =>
                   void act(async () =>
                     (await forgetMemory(memory.id)) === 'pending'
@@ -149,11 +151,11 @@ export function MemoryPanel({
               const outcome = await clearMemories();
               return outcome.pending > 0
                 ? `${outcome.pending} still being removed. They are no longer used in answers.`
-                : 'Everything you saved has been removed.';
+                : 'Everything saved here has been removed.';
             })
           }
         >
-          Remove everything I saved
+          Remove everything saved here
         </Button>
       ) : null}
       <p className="memory-panel-status" role="status" aria-live="polite">

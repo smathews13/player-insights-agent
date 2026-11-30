@@ -4,7 +4,7 @@ import { fakeMemoryDb, fakeMemoryStore } from '../lib/__fixtures__/fake-memory';
 import type { ExecutionCredential } from '../lib/execution-credential';
 import { MemoryStoreError, type MemoryRequest } from '../lib/managed-memory';
 import { forgetMemoryBoundary, memoryRuntime, type MemoryRuntimeDeps } from '../lib/memory-runtime';
-import { setupMemoryRoutes } from './memory-routes';
+import { MEMORY_UNAVAILABLE, setupMemoryRoutes } from './memory-routes';
 import type { InsightsAppKit } from './insights-routes';
 
 const credentials = new WeakMap<object, ExecutionCredential>();
@@ -170,7 +170,8 @@ describe('memory routes', () => {
     const h = harness({ storeExists: true, foreignOwner: true });
     const listed = await h.call('GET', '/api/memory', { email: ANA });
     expect(listed.body.status).toBe('unavailable');
-    expect(listed.body.detail).toContain('belongs to another principal');
+    // The reason is logged, not shown: it can carry raw store and identity errors.
+    expect(listed.body.detail).toBe(MEMORY_UNAVAILABLE);
     expect((await h.call('POST', '/api/memory', { email: ANA, body: { text: 'Prefer bar charts.' } })).status).toBe(
       409
     );

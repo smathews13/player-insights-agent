@@ -9,6 +9,7 @@
  */
 import { validateUnityCatalogAsset, browseRequestContext } from './browse-assets';
 import { servedModelAcceptsContext, type ContextInput } from './baked-model-config';
+import { readMemoryEnabled, readSearchEnabled } from './experimental-settings-store';
 import type { LakebaseReader } from './lakebase-store';
 import { memoryRuntime } from './memory-runtime';
 import { memoryScopeFor, type MemoryPersona } from './memory-scope';
@@ -16,7 +17,9 @@ import { recallMemories, type RecalledMemory } from './memory-store';
 import { retrieveReferences, type RetrievedReference } from './search-runtime';
 
 export const CONTEXT_DEADLINE_MS = 2_500;
-const VISIBILITY_TTL_MS = 5 * 60_000;
+/** A visible answer is reused briefly, so a revoked grant stops reaching answers soon. */
+const VISIBLE_TTL_MS = 60_000;
+const HIDDEN_TTL_MS = 5 * 60_000;
 const VISIBILITY_CACHE_MAX = 2_000;
 
 export interface AskContext {
@@ -35,6 +38,8 @@ export interface AskContextInput {
 
 export interface AskContextDeps {
   accepts?: (kind: ContextInput) => Promise<boolean>;
+  /** Whether an administrator turned the feature on; checked first, because it is the cheap answer. */
+  enabled?: (kind: 'memory' | 'search') => Promise<boolean>;
   visible?: (token: string, principal: string, asset: string) => Promise<boolean>;
   deadlineMs?: number;
 }
@@ -51,15 +56,18 @@ async function callerCanSee(token: string, principal: string, asset: string): Pr
   const key = `${principal}\u0000${asset}`;
   const now = Date.now();
   const cached = visibility.get(key);
-  if (cached && now - cached.at < VISIBILITY_TTL_MS) return cached.visible;
+  if (cached && now - cached.at < (cached.visible ? VISIBLE_TTL_MS : HIDDEN_TTL_MS)) return cached.visible;
   const result = await validateUnityCatalogAsset({
     ...browseRequestContext({ token, principal, signal: AbortSignal.timeout(1_500) }),
     resourceType: 'table',
     value: asset,
     skipCache: true,
   });
-  if (visibility.size >= VISIBILITY_CACHE_MAX) visibility.clear();
-  visibility.set(key, { visible: result.ok, at: now });
+  // Only a definite answer is kept: a timeout or outage says nothing about the caller's grants.
+  if (result.ok || /HTTP 4\d\d/.test(result.detail)) {
+    if (visibility.size >= VISIBILITY_CACHE_MAX) visibility.clear();
+    visibility.set(key, { visible: result.ok, at: now });
+  }
   return result.ok;
 }
 
@@ -85,12 +93,15 @@ export async function gatherAskContext(
   deps: AskContextDeps = {}
 ): Promise<AskContext> {
   const accepts = deps.accepts ?? ((kind: ContextInput) => servedModelAcceptsContext(kind));
+  const enabled =
+    deps.enabled ??
+    ((kind: 'memory' | 'search') => (kind === 'memory' ? readMemoryEnabled(client) : readSearchEnabled(client)));
   const limit = deps.deadlineMs ?? CONTEXT_DEADLINE_MS;
   const scope = memoryScopeFor(input.email, input.persona ?? null);
   const principal = scope?.actorId ?? input.email;
 
   const memories = (async () => {
-    if (!scope || !(await accepts('memory_context'))) return undefined;
+    if (!scope || !(await enabled('memory')) || !(await accepts('memory_context'))) return undefined;
     const memory = await memoryRuntime(client);
     if (memory.status !== 'on') return undefined;
     const recalled = await recallMemories(client.lakebase, memory.client, scope, input.email, input.prompt);
@@ -102,7 +113,7 @@ export async function gatherAskContext(
 
   const references = (async () => {
     const token = input.token?.trim();
-    if (!token || !(await accepts('reference_context'))) return undefined;
+    if (!token || !(await enabled('search')) || !(await accepts('reference_context'))) return undefined;
     const check = deps.visible ?? callerCanSee;
     const result = await retrieveReferences(client, input.prompt, (asset) => check(token, principal, asset));
     if (result.status !== 'off') {

@@ -54,10 +54,14 @@ export async function loadMemories(): Promise<MemoryOverview> {
   return body;
 }
 
-export async function saveMemory(text: string): Promise<SavedMemory> {
-  return (
-    await call<SavedMemory>('/api/memory', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ text }) })
-  ).body;
+/** `pending` when the store did not confirm the save either way; it may still appear. */
+export async function saveMemory(text: string): Promise<SavedMemory | 'pending'> {
+  const { status, body } = await call<SavedMemory>('/api/memory', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ text }),
+  });
+  return status === 202 ? 'pending' : body;
 }
 
 /** `pending` when the app marked it for removal and is still finishing. */

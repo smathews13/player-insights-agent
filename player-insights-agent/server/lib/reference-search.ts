@@ -199,11 +199,19 @@ export function searchTableStatements(vectorSchema: string): string[] {
   ];
 }
 
-/** BM25 keeps corpus statistics from build time, so it is rebuilt after a load. */
+const BM25_NEXT = `${BM25_INDEX}_next`;
+
+/**
+ * BM25 keeps corpus statistics from build time, so it is rebuilt after a load.
+ * Built under a second name and swapped in, so a failed build leaves the
+ * working index in place.
+ */
 export function bm25RebuildStatements(): string[] {
   return [
+    `DROP INDEX IF EXISTS ${appTable(BM25_NEXT)}`,
+    `CREATE INDEX ${BM25_NEXT} ON ${appTable(REFERENCE_DOCUMENTS)} USING lakebase_bm25 (tsv)`,
     `DROP INDEX IF EXISTS ${appTable(BM25_INDEX)}`,
-    `CREATE INDEX ${BM25_INDEX} ON ${appTable(REFERENCE_DOCUMENTS)} USING lakebase_bm25 (tsv)`,
+    `ALTER INDEX ${appTable(BM25_NEXT)} RENAME TO ${BM25_INDEX}`,
   ];
 }
 

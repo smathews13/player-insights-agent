@@ -130,6 +130,20 @@ describe('corpus refresh', () => {
     expect(statements.some((statement) => /lakebase_bm25/.test(statement.sql))).toBe(false);
   });
 
+  it('drops a table that no longer exists, but keeps one it merely could not read', async () => {
+    const { db, statements } = corpusDb([
+      { doc_id: 'table:c.s.gone#1', asset: 'c.s.gone', source_hash: 'h' },
+      { doc_id: 'table:c.s.locked#1', asset: 'c.s.locked', source_hash: 'h' },
+    ]);
+    const request: MemoryRequest = (call) =>
+      call.path.includes('c.s.gone')
+        ? Promise.reject(Object.assign(new Error('TABLE_DOES_NOT_EXIST'), { status: 404 }))
+        : Promise.reject(Object.assign(new Error('PERMISSION_DENIED'), { status: 403 }));
+    const result = await refreshCorpus(db, setup, { request, tables: ['c.s.gone', 'c.s.locked'], endpoint: 'gte' });
+    expect(result.unreadable).toEqual(['c.s.locked']);
+    expect(statements.find((statement) => statement.sql.startsWith('DELETE'))?.params).toEqual([['table:c.s.gone#1']]);
+  });
+
   it('rebuilds the BM25 index after a change under Lakebase Search', async () => {
     const { db, statements } = corpusDb([]);
     const request: MemoryRequest = (call) =>
@@ -145,6 +159,12 @@ describe('corpus refresh', () => {
         endpoint: 'gte',
       }
     );
-    expect(statements.some((statement) => /USING lakebase_bm25 \(tsv\)/.test(statement.sql))).toBe(true);
+    const rebuild = statements.map((statement) => statement.sql).filter((sql) => /bm25/.test(sql));
+    expect(
+      rebuild.some((sql) => /CREATE INDEX reference_documents_bm25_next .* USING lakebase_bm25 \(tsv\)/.test(sql))
+    ).toBe(true);
+    expect(rebuild[rebuild.length - 1]).toMatch(
+      /ALTER INDEX .*reference_documents_bm25_next RENAME TO reference_documents_bm25$/
+    );
   });
 });

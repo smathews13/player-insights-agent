@@ -22,7 +22,7 @@ interface Hit {
 }
 
 /** A Lakebase double for the whole search path: extensions, state row, corpus and hybrid query. */
-function searchDb(options: { switchOn?: boolean; leaseHeld?: boolean; hits?: Hit[] } = {}) {
+function searchDb(options: { switchOn?: boolean; leaseHeld?: boolean; hits?: Hit[]; bm25Fails?: boolean } = {}) {
   const installed = new Map<string, string>();
   let state: Record<string, unknown> | null = null;
   const documents = new Map<string, { asset: string; source_hash: string }>();
@@ -72,6 +72,13 @@ function searchDb(options: { switchOn?: boolean; leaseHeld?: boolean; hits?: Hit
         return Promise.resolve({ rows: [] });
       }
       if (/to_regclass/.test(sql)) return Promise.resolve({ rows: [{ present: false }] });
+      if (/USING lakebase_bm25/.test(sql) && options.bm25Fails) {
+        return Promise.reject(new Error('access method "lakebase_bm25" does not exist'));
+      }
+      if (/^DELETE FROM \S*reference_documents$/.test(sql.trim())) {
+        documents.clear();
+        return Promise.resolve({ rows: [] });
+      }
       if (/WITH vector_ranked/.test(sql)) return Promise.resolve({ rows: options.hits ?? [] });
       return Promise.resolve({ rows: [] });
     },
@@ -119,6 +126,33 @@ describe('search maintenance', () => {
       tables: () => Promise.resolve(['c.s.players']),
     });
     expect(status).toMatchObject({ state: 'ready', engine: 'lakebase', detail: '' });
+  });
+
+  it('keeps answering with text search when the BM25 index cannot be built', async () => {
+    const status = await runSearchMaintenance(searchDb({ switchOn: true, bm25Fails: true }), {
+      enabled: on,
+      request: ucAndEmbeddings,
+      endpoint: 'gte',
+      tables: () => Promise.resolve(['c.s.players']),
+    });
+    expect(status).toMatchObject({ state: 'ready', engine: 'standard', entries: 1 });
+    expect(status.detail).toMatch(/BM25 index could not be built/);
+  });
+
+  it('empties the corpus when the served model declares no tables', async () => {
+    const client = searchDb();
+    await runSearchMaintenance(client, {
+      enabled: on,
+      request: ucAndEmbeddings,
+      endpoint: 'gte',
+      tables: () => Promise.resolve(['c.s.players']),
+    });
+    const status = await runSearchMaintenance(client, {
+      enabled: on,
+      request: ucAndEmbeddings,
+      tables: () => Promise.resolve([]),
+    });
+    expect(status).toMatchObject({ state: 'empty', entries: 0 });
   });
 
   it('waits for the declared tables instead of failing', async () => {

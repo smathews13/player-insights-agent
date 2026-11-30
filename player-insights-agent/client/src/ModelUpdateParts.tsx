@@ -70,7 +70,10 @@ export function ModelUpdateLine({
           onClick={() => {
             setStarting(true);
             void startModelUpdateAgain()
-              .then(onChanged)
+              .then((next) => {
+                if (next) onChanged(next);
+              })
+              .catch(() => undefined)
               .finally(() => setStarting(false));
           }}
         >

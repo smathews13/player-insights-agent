@@ -19,6 +19,7 @@ import { appTable } from '../../shared/app-schema';
 import type { AdminStore } from './admin-identity';
 import type { MemoryStoreClient } from './managed-memory';
 import type { MemoryScope } from './memory-scope';
+import { SP_ASSIGNMENT_EVENTS_TABLE, SP_PERSONA_USE_TABLE } from './persona-history';
 
 export const MEMORY_ENTRIES_TABLE = appTable('memory_entries');
 export const MEMORY_PREFERENCES_TABLE = appTable('memory_preferences');
@@ -69,6 +70,14 @@ export interface SavedMemory {
 }
 
 /** A refusal the person can act on: shown as written, never as a failure of the app. */
+/** The store did not confirm a save either way, so it may yet appear. */
+export class MemorySavePending extends Error {
+  constructor() {
+    super('The memory store did not confirm the save. Check your list in a minute before saving it again.');
+    this.name = 'MemorySavePending';
+  }
+}
+
 export class MemoryRefusal extends Error {
   constructor(message: string) {
     super(message);
@@ -95,7 +104,9 @@ export function memoryTextOrRefusal(raw: unknown): string {
   const value =
     typeof raw === 'string'
       ? [...raw]
-          .filter((character) => character === '\t' || character === '\n' || !/\p{Cc}/u.test(character))
+          .filter(
+            (character) => character === '\t' || character === '\n' || !/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(character)
+          )
           .join('')
           .trim()
       : '';
@@ -138,11 +149,20 @@ function rows(result: { rows: Record<string, unknown>[] }): MemoryRow[] {
   return result.rows as unknown as MemoryRow[];
 }
 
-/** Remove one row's managed entry, then the row. Throws, leaving the row marked, on failure. */
-async function removeRow(store: AdminStore, client: MemoryStoreClient, row: MemoryRow): Promise<void> {
+async function markDeleting(store: AdminStore, memoryId: string): Promise<void> {
   await store.query(`UPDATE ${MEMORY_ENTRIES_TABLE} SET state = 'deleting', updated_at = now() WHERE memory_id = $1`, [
-    row.memory_id,
+    memoryId,
   ]);
+}
+
+/** Remove one row's managed entry, then the row. Throws, leaving the row marked, on failure. */
+async function removeRow(
+  store: AdminStore,
+  client: MemoryStoreClient,
+  row: MemoryRow,
+  options: { marked?: boolean } = {}
+): Promise<void> {
+  if (!options.marked) await markDeleting(store, row.memory_id);
   const ids = new Set<string>();
   if (row.entry_id) ids.add(row.entry_id);
   for (const entry of await client.findByPath(row.actor_id, memoryPath(row.memory_id))) ids.add(entry.entryId);
@@ -247,17 +267,33 @@ export async function saveMemory(
   } catch (error) {
     // The store may have written it before failing. Keep the row only if so.
     const landed = await client.findByPath(scope.actorId, path).catch(() => null);
-    if (landed && landed.length > 0) {
-      entryId = landed[0].entryId;
-    } else {
-      if (landed) await store.query(`DELETE FROM ${MEMORY_ENTRIES_TABLE} WHERE memory_id = $1`, [memoryId]);
+    if (!landed) throw new MemorySavePending();
+    if (landed.length === 0) {
+      await store.query(`DELETE FROM ${MEMORY_ENTRIES_TABLE} WHERE memory_id = $1 AND state = 'saving'`, [memoryId]);
       throw error;
     }
+    entryId = landed[0].entryId;
   }
-  await store.query(
-    `UPDATE ${MEMORY_ENTRIES_TABLE} SET state = 'active', entry_id = $2, updated_at = now() WHERE memory_id = $1`,
-    [memoryId, entryId]
-  );
+  let activated: { rows: Record<string, unknown>[] };
+  try {
+    // Only a row still being saved becomes active: one deleted or erased while
+    // the store call was in flight must not come back.
+    activated = await store.query(
+      `UPDATE ${MEMORY_ENTRIES_TABLE} SET state = 'active', entry_id = $2, updated_at = now()
+        WHERE memory_id = $1 AND state = 'saving' RETURNING memory_id`,
+      [memoryId, entryId]
+    );
+  } catch {
+    throw new MemorySavePending();
+  }
+  if (activated.rows.length === 0) {
+    await client.remove(entryId).catch((error: unknown) => {
+      console.warn(
+        `[memory] A preference removed during its save could not be cleaned up: ${(error as Error).message}`
+      );
+    });
+    throw new MemoryRefusal('That preference was removed while it was being saved.');
+  }
   return {
     id: memoryId,
     text: content,
@@ -269,23 +305,25 @@ export async function saveMemory(
 
 export type ForgetOutcome = 'removed' | 'pending' | 'not_found';
 
-/** Forget one of the caller's memories, in any scope. Another person's id is simply not found. */
+/** Forget one of the caller's memories in the scope they are asking in. Anything else is simply not found. */
 export async function forgetMemory(
   store: AdminStore,
   client: MemoryStoreClient,
-  email: string,
+  scope: Pick<MemoryScope, 'email' | 'actorId'>,
   memoryId: string
 ): Promise<ForgetOutcome> {
   const found = rows(
     await store.query(
       `SELECT memory_id, actor_id, scope, entry_id, state, created_at FROM ${MEMORY_ENTRIES_TABLE}
-        WHERE memory_id = $1 AND user_email = $2`,
-      [memoryId, email]
+        WHERE memory_id = $1 AND user_email = $2 AND actor_id = $3`,
+      [memoryId, scope.email, scope.actorId]
     )
   );
   if (found.length === 0) return 'not_found';
+  // Marked outside the try: if even the mark fails, nothing changed and the caller is told so.
+  await markDeleting(store, found[0].memory_id);
   try {
-    await removeRow(store, client, found[0]);
+    await removeRow(store, client, found[0], { marked: true });
     return 'removed';
   } catch (error) {
     console.warn(`[memory] A saved memory was marked for removal but not yet removed: ${(error as Error).message}`);
@@ -293,36 +331,72 @@ export async function forgetMemory(
   }
 }
 
-/** Forget every memory the person has, in every scope. */
+/** Every actor a person may have saved under: themselves, and every persona they were assigned or asked as. */
+async function actorsFor(store: AdminStore, email: string, rowsActors: readonly string[]): Promise<string[]> {
+  const actors = new Set<string>([`user:${email}|self`, ...rowsActors]);
+  try {
+    const personas = await store.query(
+      `SELECT persona_id FROM ${SP_ASSIGNMENT_EVENTS_TABLE} WHERE lower(email) = $1 AND persona_id IS NOT NULL
+       UNION SELECT persona_id FROM ${SP_PERSONA_USE_TABLE} WHERE lower(user_email) = $1`,
+      [email]
+    );
+    for (const row of personas.rows) {
+      if (typeof row.persona_id === 'string' && row.persona_id) actors.add(`user:${email}|persona:${row.persona_id}`);
+    }
+  } catch (error) {
+    console.warn(`[memory] Persona history could not be read for the erasure sweep: ${(error as Error).message}`);
+  }
+  return [...actors];
+}
+
+/**
+ * Forget the person's memories: in one scope (their own "remove everything"),
+ * or in every scope (erasure), which also sweeps the store itself for entries
+ * the app lost track of.
+ */
 export async function clearMemories(
   store: AdminStore,
   client: MemoryStoreClient | null,
-  email: string
+  email: string,
+  options: { actorId?: string } = {}
 ): Promise<{ removed: number; pending: number }> {
+  const scoped = options.actorId !== undefined;
+  const select = `SELECT memory_id, actor_id, scope, entry_id, state, created_at FROM ${MEMORY_ENTRIES_TABLE}`;
+  const mark = `UPDATE ${MEMORY_ENTRIES_TABLE} SET state = 'deleting', updated_at = now()`;
   const owned = rows(
-    await store.query(
-      `SELECT memory_id, actor_id, scope, entry_id, state, created_at FROM ${MEMORY_ENTRIES_TABLE}
-        WHERE user_email = $1`,
-      [email]
-    )
+    scoped
+      ? await store.query(`${select} WHERE user_email = $1 AND actor_id = $2`, [email, options.actorId])
+      : await store.query(`${select} WHERE user_email = $1`, [email])
   );
-  if (owned.length === 0) return { removed: 0, pending: 0 };
   if (!client) {
-    await store.query(
-      `UPDATE ${MEMORY_ENTRIES_TABLE} SET state = 'deleting', updated_at = now() WHERE user_email = $1`,
-      [email]
-    );
+    if (owned.length === 0) return { removed: 0, pending: 0 };
+    if (scoped) await store.query(`${mark} WHERE user_email = $1 AND actor_id = $2`, [email, options.actorId]);
+    else await store.query(`${mark} WHERE user_email = $1`, [email]);
     return { removed: 0, pending: owned.length };
   }
   let removed = 0;
   let pending = 0;
+  const stillTracked = new Set<string>();
   for (const row of owned) {
     try {
       await removeRow(store, client, row);
       removed += 1;
     } catch (error) {
       pending += 1;
+      stillTracked.add(memoryPath(row.memory_id));
       console.warn(`[memory] A saved memory was marked for removal but not yet removed: ${(error as Error).message}`);
+    }
+  }
+  if (scoped) return { removed, pending };
+  // Entries a row still tracks are retried from that row; the sweep is for the rest.
+  for (const actorId of await actorsFor(store, email, [...new Set(owned.map((row) => row.actor_id))])) {
+    try {
+      for (const entry of await client.list(actorId)) {
+        if (entry.path.startsWith(PATH_PREFIX) && !stillTracked.has(entry.path)) await client.remove(entry.entryId);
+      }
+    } catch (error) {
+      pending += 1;
+      console.warn(`[memory] The erasure sweep of the memory store did not finish: ${(error as Error).message}`);
     }
   }
   return { removed, pending };

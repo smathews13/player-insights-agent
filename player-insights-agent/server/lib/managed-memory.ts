@@ -71,13 +71,16 @@ export function memoryStoreId(env: NodeJS.ProcessEnv = process.env): string | nu
   return STORE_ID_PATTERN.test(derived) ? derived : null;
 }
 
-let workspaceClient: import('@databricks/sdk-experimental').WorkspaceClient | undefined;
+const workspaceClients = new Map<number, import('@databricks/sdk-experimental').WorkspaceClient>();
 
-/** Production transport: the app's injected service-principal credentials. */
-export const appMemoryRequest: MemoryRequest = async ({ method, path, query, body }) => {
+/** Production transport: the app's injected service-principal credentials. Honors `timeoutMs` (10 s by default). */
+export const appMemoryRequest: MemoryRequest = async ({ method, path, query, body, timeoutMs }) => {
   const { WorkspaceClient } = await import('@databricks/sdk-experimental');
+  const seconds = Math.max(1, Math.ceil((timeoutMs ?? 10_000) / 1000));
+  let workspaceClient = workspaceClients.get(seconds);
   if (!workspaceClient) {
-    workspaceClient = new WorkspaceClient({ httpTimeoutSeconds: 10, retryTimeoutSeconds: 0 });
+    workspaceClient = new WorkspaceClient({ httpTimeoutSeconds: seconds, retryTimeoutSeconds: 0 });
+    workspaceClients.set(seconds, workspaceClient);
   }
   try {
     return await workspaceClient.apiClient.request({
@@ -100,6 +103,11 @@ function record(value: unknown): Record<string, unknown> {
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
+}
+
+/** An id the API may send as a string or a number. */
+function idText(value: unknown): string {
+  return typeof value === 'number' && Number.isFinite(value) ? String(value) : text(value).trim();
 }
 
 function entryFrom(value: unknown): ManagedMemoryEntry | null {
@@ -238,7 +246,7 @@ export interface BoundaryDeps {
  * name is refused rather than used, because whoever owns it could read every
  * person's memories.
  */
-const AGENT_MEMORY_OFF =
+export const AGENT_MEMORY_OFF =
   'Agent Memory is not turned on for this workspace. A workspace admin can turn it on under Previews; the app picks it up within a minute.';
 
 /** Whether a failure means the workspace has not enabled Agent Memory at all. */
@@ -295,20 +303,29 @@ export async function verifyMemoryStoreBoundary(deps: BoundaryDeps): Promise<Mem
       };
     }
   }
-  const owner = text(store.owner_user_id) || text(store.creator_user_id);
-  if (owner && owner !== principal.userId) {
+  // Fails closed: an owner the app cannot read is not an owner it can confirm.
+  const owner = idText(store.owner_user_id) || idText(store.creator_user_id);
+  if (owner !== principal.userId) {
     return {
       ok: false,
       storeId,
-      reason: `The memory store ${storeId} belongs to another principal, so the app will not use it.`,
+      reason: owner
+        ? `The memory store ${storeId} belongs to another principal, so the app will not use it.`
+        : `The memory store ${storeId} does not say who owns it, so the app will not use it.`,
     };
   }
   try {
     const grants = record(await request({ method: 'GET', path: storePath(storeId, '/permissions') }));
-    const list = Array.isArray(grants.memory_store_permissions) ? grants.memory_store_permissions : [];
-    const others = list
-      .map((grant) => text(record(record(grant).principal).name))
-      .filter((name) => name && name !== principal.applicationId && name !== principal.userId);
+    const known = grants.memory_store_permissions;
+    if (known !== undefined && !Array.isArray(known)) throw new Error('the grants came back in an unknown shape');
+    if (Object.keys(grants).some((key) => key !== 'memory_store_permissions' && key !== 'next_page_token')) {
+      throw new Error('the grants came back in an unknown shape');
+    }
+    if (text(grants.next_page_token)) throw new Error('the store has more grants than one page');
+    // A grant whose principal cannot be read counts as someone else's.
+    const others = (known ?? [])
+      .map((grant) => idText(record(record(grant).principal).name))
+      .filter((name) => name !== principal.applicationId && name !== principal.userId);
     if (others.length > 0) {
       return {
         ok: false,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 
 import pytest
 
@@ -16,6 +17,7 @@ from model_update import (
     release_environment,
     served_target,
     wait_for_traffic,
+    wait_until_settled,
 )
 
 BAKED = {
@@ -86,7 +88,7 @@ def test_copies_every_workspace_value_and_regenerates_the_rest():
     assert environment["PLAYER_INSIGHTS_BUILD_SHA"] == "new-sha"
     assert environment["PLAYER_INSIGHTS_MODEL_NAME"] == "main.insights.agent"
     assert environment["PLAYER_INSIGHTS_EXPERIMENT"] == "/Shared/pia"
-    for regenerated in ("data_genie_space_title", "declared_manifest", "franchise_tags"):
+    for regenerated in ("data_genie_space_title", "declared_manifest", "franchise_tags", "tables"):
         assert ENV_VARS[regenerated] not in environment
     assert environment["UNRELATED"] == "kept"
 
@@ -100,6 +102,57 @@ def test_a_relaxed_evidence_gateway_survives_the_copy():
         base={},
     )
     assert environment["PLAYER_INSIGHTS_ALLOW_UNATTRIBUTED_FIGURES"] == "true"
+
+
+def test_flags_are_read_the_way_the_served_model_reads_them():
+    environment = release_environment(
+        {**BAKED, "user_authorization": "true", "allow_unattributed_figures": "true"},
+        model_name="m",
+        experiment="e",
+        build_sha="s",
+        base={},
+    )
+    assert environment["PLAYER_INSIGHTS_ALLOW_UNATTRIBUTED_FIGURES"] == "true"
+    for passthrough in (False, "false", None):
+        with pytest.raises(UpdateFailed, match="full model release"):
+            release_environment(
+                {**BAKED, "user_authorization": passthrough},
+                model_name="m",
+                experiment="e",
+                build_sha="s",
+                base={},
+            )
+
+
+def test_rollback_waits_for_an_in_flight_change_to_settle():
+    reads = iter([endpoint("60", "IN_PROGRESS"), endpoint("61")])
+    assert (
+        served_target(wait_until_settled(lambda: next(reads), pause=lambda: None))["version"]
+        == "61"
+    )
+    clock = iter([0, 10_000])
+    with pytest.raises(UpdateFailed, match="still changing"):
+        wait_until_settled(
+            lambda: endpoint("60", "IN_PROGRESS"),
+            timeout_s=60,
+            pause=lambda: None,
+            clock=lambda: next(clock),
+        )
+
+
+def test_release_scripts_run_in_this_process_and_their_refusals_are_read(tmp_path, monkeypatch):
+    script = tmp_path / "fake_release.py"
+    script.write_text(
+        "import os, sys\n"
+        'print(\'{"model_version": "7"}\')\n'
+        "if os.environ.get('REFUSE'): raise SystemExit('Refusing the update: wider reach.')\n"
+    )
+    monkeypatch.setattr(model_update, "ROOT", tmp_path)
+    before = dict(os.environ)
+    assert logged_version(model_update._run(["fake_release.py"], {**before, "X": "1"})) == "7"
+    with pytest.raises(UpdateFailed, match="wider reach"):
+        model_update._run(["fake_release.py"], {**before, "REFUSE": "1"})
+    assert dict(os.environ) == before
 
 
 def test_refuses_to_guess_missing_workspace_values():

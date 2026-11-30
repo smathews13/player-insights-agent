@@ -21,6 +21,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from memory_context import neutralize_fences
+
 REFERENCE_CONTEXT_VERSION = 1
 MAX_ENTRIES = 4
 MAX_TITLE_CHARS = 200
@@ -82,10 +84,7 @@ def reference_message(references: list[tuple[str, str]]) -> str:
     if not references:
         return ""
 
-    def quoted(value: str) -> str:
-        return value.replace(REFERENCE_END, "[end-marker removed]").replace(
-            REFERENCE_BEGIN, "[begin-marker removed]"
-        )
-
-    lines = [f"- {quoted(title)}: {quoted(text)}" for title, text in references]
+    lines = [
+        f"- {neutralize_fences(title)}: {neutralize_fences(text)}" for title, text in references
+    ]
     return f"{REFERENCE_RULE}\n{REFERENCE_BEGIN}\n" + "\n".join(lines) + f"\n{REFERENCE_END}"

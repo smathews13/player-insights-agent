@@ -102,18 +102,22 @@ export function declaredTables(values: readonly unknown[]): string[] {
 export async function readTableDocuments(
   request: MemoryRequest,
   tables: readonly string[],
-  model: string
+  model: string,
+  progress: () => Promise<void> = () => Promise.resolve()
 ): Promise<{ documents: ReferenceDocument[]; unreadable: string[] }> {
   const documents: ReferenceDocument[] = [];
   const unreadable: string[] = [];
-  for (const table of tables) {
+  for (const [index, table] of tables.entries()) {
+    if (index > 0 && index % 10 === 0) await progress();
     try {
       const record = (await request({
         method: 'GET',
         path: `/api/2.1/unity-catalog/tables/${encodeURIComponent(table)}`,
       })) as Record<string, unknown>;
       documents.push(...tableDocuments(record, model));
-    } catch {
+    } catch (error) {
+      // A table that no longer exists is gone, not unreadable: its documents are pruned.
+      if ((error as { status?: unknown }).status === 404) continue;
       unreadable.push(table);
     }
   }
@@ -123,7 +127,8 @@ export async function readTableDocuments(
 export async function embedTexts(
   request: MemoryRequest,
   endpoint: string,
-  texts: readonly string[]
+  texts: readonly string[],
+  timeoutMs = 60_000
 ): Promise<number[][]> {
   const vectors: number[][] = [];
   for (let start = 0; start < texts.length; start += EMBED_BATCH) {
@@ -132,6 +137,7 @@ export async function embedTexts(
       method: 'POST',
       path: `/serving-endpoints/${encodeURIComponent(endpoint)}/invocations`,
       body: { input: batch },
+      timeoutMs,
     })) as { data?: { embedding?: unknown; index?: unknown }[] };
     const data = Array.isArray(body?.data) ? body.data : [];
     if (data.length !== batch.length) {
@@ -156,16 +162,18 @@ export interface CorpusRefresh {
   embedded: number;
   removed: number;
   unreadable: string[];
+  /** Why BM25 could not be rebuilt, when it could not; questions then use Postgres text search. */
+  bm25Error?: string;
 }
 
 /** Bring the stored corpus in line with the declared tables, embedding only what changed. */
 export async function refreshCorpus(
   db: Db,
   setup: SearchSetup,
-  input: { request: MemoryRequest; tables: readonly string[]; endpoint?: string }
+  input: { request: MemoryRequest; tables: readonly string[]; endpoint?: string; progress?: () => Promise<void> }
 ): Promise<CorpusRefresh> {
   const endpoint = input.endpoint ?? embeddingEndpoint();
-  const { documents, unreadable } = await readTableDocuments(input.request, input.tables, endpoint);
+  const { documents, unreadable } = await readTableDocuments(input.request, input.tables, endpoint, input.progress);
   const documentsTable = appTable(REFERENCE_DOCUMENTS);
   const stored = new Map(
     (await db.query(`SELECT doc_id, asset, source_hash FROM ${documentsTable}`)).rows.map((row) => [
@@ -207,11 +215,23 @@ export async function refreshCorpus(
     await db.query(`DELETE FROM ${documentsTable} WHERE doc_id = ANY($1::text[])`, [removed]);
   }
   const entries = stored.size + changed.filter((document) => !stored.has(document.docId)).length - removed.length;
+  let bm25Error: string | undefined;
   if (setup.engine === 'lakebase' && entries > 0) {
-    const index = await db.query(`SELECT to_regclass($1) IS NOT NULL AS present`, [appTable(BM25_INDEX)]);
-    if (changed.length > 0 || removed.length > 0 || index.rows[0]?.present !== true) {
-      for (const statement of bm25RebuildStatements()) await db.query(statement);
+    try {
+      const index = await db.query(`SELECT to_regclass($1) IS NOT NULL AS present`, [appTable(BM25_INDEX)]);
+      if (changed.length > 0 || removed.length > 0 || index.rows[0]?.present !== true) {
+        await input.progress?.();
+        for (const statement of bm25RebuildStatements()) await db.query(statement);
+      }
+    } catch (error) {
+      bm25Error = (error as Error)?.message ?? String(error);
     }
   }
-  return { entries, embedded: changed.length, removed: removed.length, unreadable };
+  return {
+    entries,
+    embedded: changed.length,
+    removed: removed.length,
+    unreadable,
+    ...(bm25Error ? { bm25Error } : {}),
+  };
 }

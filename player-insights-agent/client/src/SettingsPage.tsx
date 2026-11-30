@@ -263,6 +263,8 @@ export function SettingsPage({
       } catch (error) {
         setDraftFeatures({ ...savedFeatures });
         setUpdateAccepted(false);
+        // A refusal for a stale update status: read the current one so the next toggle asks correctly.
+        if (turnsOnContext) void fetchModelUpdateOverview().then(setModelUpdate);
         throw error;
       }
       setUpdateAccepted(false);

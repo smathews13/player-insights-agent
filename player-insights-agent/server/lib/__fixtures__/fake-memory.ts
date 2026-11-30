@@ -18,6 +18,8 @@ export interface FakeRow {
 
 export function fakeMemoryDb() {
   const rows = new Map<string, FakeRow>();
+  /** Persona ids each address was assigned or asked as, for the erasure sweep. */
+  const personaHistory = new Map<string, string[]>();
   const preferences = new Map<string, boolean>();
   const statements: { text: string; params: unknown[] }[] = [];
   const pick = (row: FakeRow) => ({ ...row });
@@ -36,10 +38,17 @@ export function fakeMemoryDb() {
         .filter((row) => row.user_email === p[0] && row.actor_id === p[1] && row.state === 'active')
         .map((row) => ({ memory_id: row.memory_id }));
     }
-    if (sql.startsWith('SELECT memory_id, actor_id') && sql.includes('WHERE memory_id = $1 AND user_email = $2')) {
+    if (
+      sql.startsWith('SELECT memory_id, actor_id') &&
+      sql.includes('WHERE memory_id = $1 AND user_email = $2 AND actor_id = $3')
+    ) {
       const row = rows.get(p[0]);
-      return row && row.user_email === p[1] ? [pick(row)] : [];
+      return row && row.user_email === p[1] && row.actor_id === p[2] ? [pick(row)] : [];
     }
+    if (sql.startsWith('SELECT persona_id FROM') && sql.includes('UNION SELECT persona_id')) {
+      return (personaHistory.get(p[0]) ?? []).map((persona_id) => ({ persona_id }));
+    }
+
     if (sql.startsWith('SELECT memory_id, actor_id') && sql.includes('WHERE user_email = $1 AND actor_id = $2')) {
       return [...rows.values()]
         .filter((row) => row.user_email === p[0] && row.actor_id === p[1])
@@ -63,7 +72,11 @@ export function fakeMemoryDb() {
       return [{ created_at: created }];
     }
     if (sql.startsWith('UPDATE') && sql.includes("SET state = 'deleting'") && sql.includes('WHERE user_email = $1')) {
-      for (const row of rows.values()) if (row.user_email === p[0]) row.state = 'deleting';
+      for (const row of rows.values()) {
+        if (row.user_email === p[0] && (p[1] === null || p[1] === undefined || row.actor_id === p[1])) {
+          row.state = 'deleting';
+        }
+      }
       return [];
     }
     if (sql.startsWith('UPDATE') && sql.includes("SET state = 'deleting'")) {
@@ -76,6 +89,7 @@ export function fakeMemoryDb() {
       if (row && (!sql.includes("AND state = 'saving'") || row.state === 'saving')) {
         row.state = 'active';
         row.entry_id = p[1];
+        return [{ memory_id: row.memory_id }];
       }
       return [];
     }
@@ -101,6 +115,7 @@ export function fakeMemoryDb() {
   return {
     rows,
     preferences,
+    personaHistory,
     statements,
     query(text: string, params: unknown[] = []) {
       statements.push({ text, params });
@@ -121,6 +136,8 @@ export function fakeMemoryStore(storeId = 'test-app-memory') {
     entries: typeof entries;
     failures: typeof failures;
     searchResults?: (actorId: string) => MemorySearchHit[];
+    /** Runs after an entry is written and before create() answers, to interleave a concurrent request. */
+    duringCreate?: () => Promise<void>;
   } = {
     storeId,
     entries,
@@ -130,7 +147,8 @@ export function fakeMemoryStore(storeId = 'test-app-memory') {
       const entryId = `e${next++}`;
       entries.set(entryId, { entryId, ...entry });
       if (failures.createAfterWrite) return Promise.reject(new MemoryStoreError('timed out', null));
-      return Promise.resolve(entryId);
+      const during = client.duringCreate;
+      return during ? during().then(() => entryId) : Promise.resolve(entryId);
     },
     findByPath(actorId, path) {
       if (failures.find) return Promise.reject(new MemoryStoreError('store down', 503));
