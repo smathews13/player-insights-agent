@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- the lazy panel owns its coordinated sign-out action */
-import { ChevronRight, Github, LogOut, ShieldPlus, Slack } from 'lucide-react';
+import { ChevronRight, Github, LogOut, NotebookPen, ShieldPlus, Slack } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { Identity } from './app-types';
 import { organizationForEmail } from '../../shared/organization-mapping';
@@ -28,11 +28,13 @@ export function AccountMenuContent({
   identity,
   role,
   onClose,
+  onOpenMemory,
 }: {
   menuId: string;
   identity: Identity;
   role: RoleState;
   onClose: () => void;
+  onOpenMemory?: () => void;
 }) {
   return (
     <PopoverContent
@@ -47,7 +49,7 @@ export function AccountMenuContent({
       hideWhenDetached
       updatePositionStrategy="always"
     >
-      <AccountMenuPanel identity={identity} role={role} onClose={onClose} />
+      <AccountMenuPanel identity={identity} role={role} onClose={onClose} onOpenMemory={onOpenMemory} />
     </PopoverContent>
   );
 }
@@ -149,10 +151,12 @@ export function AccountMenuPanel({
   identity,
   role,
   onClose = () => undefined,
+  onOpenMemory,
 }: {
   identity: Identity;
   role: RoleState;
   onClose?: () => void;
+  onOpenMemory?: () => void;
 }) {
   const canonicalEmail = canonicalIdentityEmail(identity);
   const name = identityDisplayName(identity);
@@ -321,6 +325,14 @@ export function AccountMenuPanel({
         </Popover>
         <AccountEscalationChoice target={feedbackTargets.escalation} />
       </div>
+      {onOpenMemory ? (
+        <div className="account-menu-group">
+          <button type="button" onClick={onOpenMemory}>
+            <NotebookPen aria-hidden="true" />
+            <span>Saved preferences</span>
+          </button>
+        </div>
+      ) : null}
       <div className="account-menu-group account-menu-leave">
         <a href="/api/account/apps">
           <BrandIcon product="apps" size={14} />

@@ -31,6 +31,7 @@ import { ORGANIZATION_PROFILES_DDL, ORGANIZATION_PROFILES_TABLE } from './organi
 import { APP_GROUPS_DDL, APP_GROUPS_TABLE } from './app-groups-store';
 import { PERSONA_HISTORY_DOWN, PERSONA_HISTORY_STATEMENTS } from './persona-history';
 import { deploymentVariablesDdl, deploymentVariablesDown } from './deployment-variables';
+import { MEMORY_DOWN, MEMORY_STATEMENTS } from './memory-store';
 /**
  * The numbered schema versions, and the rules for adding one.
  *
@@ -1059,6 +1060,17 @@ export const LATER_MIGRATIONS: readonly Migration[] = [
      */
     statements: deploymentVariablesDdl(),
     down: deploymentVariablesDown(),
+  },
+  {
+    version: 47,
+    name: 'saved memories',
+    /**
+     * Who saved which managed-memory entry, under which scope, and whether it is
+     * still being saved or removed; plus each person's recall choice. The memory
+     * text itself lives only in the managed store.
+     */
+    statements: MEMORY_STATEMENTS,
+    down: MEMORY_DOWN,
   },
 ];
 

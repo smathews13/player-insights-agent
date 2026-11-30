@@ -45,7 +45,10 @@ CREDENTIAL_KEYS = frozenset(
     }
 )
 IDENTITY_KEYS = frozenset(sql_policy.UNRETURNABLE_COLUMNS - {"email"})
-SENSITIVE_KEYS = CREDENTIAL_KEYS | IDENTITY_KEYS
+#: A person's saved preferences, as sent in the request. The fenced copy in the
+#: model's prompt is traced like the question itself.
+PERSONAL_KEYS = frozenset({"memory_context"})
+SENSITIVE_KEYS = CREDENTIAL_KEYS | IDENTITY_KEYS | PERSONAL_KEYS
 
 _TOKEN_SHAPES = (
     re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}"),

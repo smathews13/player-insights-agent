@@ -116,6 +116,19 @@ export async function readAiGatewayEnabled(client: LakebaseReader): Promise<bool
 }
 
 /**
+ * Whether saving and recalling memories is on. Off on an unreadable snapshot:
+ * it adds context to answers, so an outage must not keep it running.
+ */
+export async function readMemoryEnabled(client: LakebaseReader): Promise<boolean> {
+  try {
+    return (await readExperimentalSettings(client)).settings.memory === true;
+  } catch (error) {
+    console.warn('[experimental-settings] Memory state could not be read; leaving it off:', (error as Error).message);
+    return false;
+  }
+}
+
+/**
  * Resolve the managed Genie MCP deployment switch for a new ask.
  *
  * Unlike Gateway routing, this capability fails closed on every unreadable

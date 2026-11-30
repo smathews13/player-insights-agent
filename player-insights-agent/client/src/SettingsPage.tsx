@@ -15,6 +15,7 @@ import {
   showsNotebookAgentSync,
   usesAiGateway,
   usesGenieMcp,
+  usesMemory,
   withExperimentalFeature,
   type ExperimentalFeatures,
 } from './experimental-features';
@@ -438,6 +439,31 @@ export function SettingsPage({
                               setSaveState(SETTINGS_SAVE_IDLE);
                             }}
                             aria-label="Enable Genie MCP"
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <ExperimentalFeatureName kind="memory">Memory</ExperimentalFeatureName>
+                        <p className="settings-row-note">
+                          Lets each person save answer preferences that later questions use, without changing whose data
+                          access a question uses.
+                        </p>
+                      </td>
+                      <td className="exp-feature-status">
+                        <ExperimentalStatus on={usesMemory(draftFeatures)} />
+                      </td>
+                      <td className="exp-feature-control">
+                        <div className="exp-feature-control-inner">
+                          <Switch
+                            checked={usesMemory(draftFeatures)}
+                            disabled={!experimentalLoaded || !showsAdminSurfaces(role.state)}
+                            onCheckedChange={(enabled) => {
+                              setDraftFeatures((current) => withExperimentalFeature(current, 'memory', enabled));
+                              setSaveState(SETTINGS_SAVE_IDLE);
+                            }}
+                            aria-label="Enable Memory"
                           />
                         </div>
                       </td>

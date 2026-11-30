@@ -15,6 +15,8 @@ import { APP_SCHEMA } from '../../shared/app-schema';
 import type { AdminStore } from './admin-identity';
 import { recordAdminAction } from './admin-roles';
 import { forgetRuntimeSettings } from './runtime-settings-store';
+import type { MemoryStoreClient } from './managed-memory';
+import { clearMemories, MEMORY_PREFERENCES_TABLE } from './memory-store';
 
 export const CONVERSATION_RETENTION_ENV = 'PLAYER_INSIGHTS_CONVERSATION_RETENTION_DAYS';
 export const MIN_CONVERSATION_RETENTION_DAYS = 7;
@@ -107,6 +109,10 @@ export interface UserDataErased extends ConversationRemoved {
   strayFeedback: number;
   runtimeSettings: number;
   activityMinutes: number;
+  /** Saved memories removed from the managed store. */
+  memories: number;
+  /** Saved memories marked for removal that the managed store has not confirmed. */
+  memoriesPending: number;
 }
 
 /**
@@ -114,7 +120,11 @@ export interface UserDataErased extends ConversationRemoved {
  * request. The roster row and persona assignment are administration, not the
  * person's data, and stay until an admin removes them.
  */
-export async function eraseUserData(store: AdminStore, email: string): Promise<UserDataErased> {
+export async function eraseUserData(
+  store: AdminStore,
+  email: string,
+  memory: MemoryStoreClient | null = null
+): Promise<UserDataErased> {
   const address = email.trim().toLowerCase();
   const owned = await store.query(`SELECT id FROM ${APP_SCHEMA}.conversations WHERE lower(user_email) = $1`, [address]);
   const totals = emptyTotals();
@@ -146,12 +156,18 @@ export async function eraseUserData(store: AdminStore, email: string): Promise<U
     `DELETE FROM ${APP_SCHEMA}.app_activity_minutes WHERE lower(user_email) = $1 RETURNING 1`,
     [address]
   );
+  // Without a reachable store the memories are marked for removal, out of
+  // recall, and reported pending rather than erased.
+  const memories = await clearMemories(store, memory, address);
+  await store.query(`DELETE FROM ${MEMORY_PREFERENCES_TABLE} WHERE user_email = $1`, [address]);
   return {
     ...totals,
     strayRuns: count(strayRuns.rows[0]?.runs),
     strayFeedback: strayFeedback.rows.length,
     runtimeSettings: settings.rows.length,
     activityMinutes: activity.rows.length,
+    memories: memories.removed,
+    memoriesPending: memories.pending,
   };
 }
 

@@ -127,6 +127,7 @@ from documents import (
 )
 from evidence import Verdict, refusal_guidance
 from llm_usage import record_llm_usage
+from memory_context import memory_message, read_memory_context
 from route_disclosure import RouteLedger, failure_guidance
 from semantic_retrieval import (
     SEARCH_SEMANTICS_TOOL,
@@ -248,6 +249,17 @@ ALLOW_UNATTRIBUTED_FIGURES = announce_waiver(
 
 ATTACHMENT_BEGIN = "----- BEGIN UNTRUSTED USER-SUPPLIED ATTACHMENT -----"
 ATTACHMENT_END = "----- END UNTRUSTED USER-SUPPLIED ATTACHMENT -----"
+
+
+def _saved_preferences_section() -> str:
+    """The recalled preferences for the answer writer, or nothing at all.
+
+    Absent rather than "(none)" when nothing was recalled, so a turn without
+    memory sends the answer writer exactly the prompt it always did.
+    """
+
+    note = _memory_note.get()
+    return f"\nSaved preferences of the person asking:\n{note}\n" if note else ""
 
 
 def _attachment_message(attachment_context: str) -> str:
@@ -1446,6 +1458,9 @@ _attachment_note: ContextVar[str] = ContextVar("attachment_note", default="")
 #: What the reader typed (and attached), for the one check that accepts a number the
 #: reader stated themselves. Empty outside a turn.
 _asked_text: ContextVar[str] = ContextVar("asked_text", default="")
+#: The asker's recalled preferences, fenced, "" when none were sent. Never part of
+#: `_asked_text`: a saved preference is not something the reader stated this turn.
+_memory_note: ContextVar[str] = ContextVar("memory_note", default="")
 
 
 def _attachment_read(custom_inputs: dict[str, Any]) -> tuple[str, str]:
@@ -5668,7 +5683,7 @@ Recent visible conversation:
 
 Conversation attachment context:
 {_attachment_message(attachment_context) if attachment_context else "(none supplied)"}
-
+{_saved_preferences_section()}
 The analyst's own findings from this run:
 {findings or "(the run produced no findings)"}
 
@@ -6811,6 +6826,11 @@ Tables available to this analysis, with their columns:
             " ".join(n for n in (_app_file_cut_note(custom_inputs), attachment_note) if n)
         )
         _asked_text.set(f"{raw_question}\n{attachment_context or ''}")
+        recalled = read_memory_context(custom_inputs)
+        memory_note = memory_message(recalled)
+        _memory_note.set(memory_note)
+        if recalled:
+            mlflow.update_current_trace(tags={"pia.memory.entries": str(len(recalled))})
         # The whole conversation, within a budget, replaces the last-12-messages cut
         # whenever the app sends it. Without it nothing changes.
         carried = parse_prior_turns(
@@ -6853,6 +6873,7 @@ Tables available to this analysis, with their columns:
                 _attachment_message(attachment_context) if attachment_context else ""
             ),
             revision_note=revision_note,
+            memory_context=memory_note,
         )
         # The id costs only a hash (see `_plan_id`), so the comparison is made
         # first and the plan is only discovered when the answer will be a plan.
@@ -6910,6 +6931,7 @@ Tables available to this analysis, with their columns:
                 approved_fields=_approved_plan_fields(custom_inputs, approved_sources),
                 approved_recommended=approved_primary,
                 revision_note="",
+                memory_context=discovery_request.memory_context,
             )
 
         run_id = uuid.uuid4().hex

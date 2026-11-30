@@ -10,6 +10,7 @@ import './styles/account-menu.css';
 const AccountMenuContent = lazy(() =>
   import('./AccountMenuPanel').then(({ AccountMenuContent: content }) => ({ default: content }))
 );
+const MemorySheet = lazy(() => import('./MemorySheet').then(({ MemorySheet: sheet }) => ({ default: sheet })));
 
 const EXTERNAL_ORGANIZATION: OrganizationMapping = {
   id: 'external',
@@ -25,6 +26,7 @@ const EXTERNAL_ORGANIZATION: OrganizationMapping = {
 export function AccountMenu({ identity, role }: { identity: Identity; role: RoleState }) {
   const menuId = useId();
   const [open, setOpen] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
   const canonicalEmail = canonicalIdentityEmail(identity);
   const name = identityDisplayName(identity);
   const organization = identity.organization ?? EXTERNAL_ORGANIZATION;
@@ -50,7 +52,21 @@ export function AccountMenu({ identity, role }: { identity: Identity; role: Role
         </PopoverTrigger>
         {open ? (
           <Suspense fallback={null}>
-            <AccountMenuContent menuId={menuId} identity={identity} role={role} onClose={() => setOpen(false)} />
+            <AccountMenuContent
+              menuId={menuId}
+              identity={identity}
+              role={role}
+              onClose={() => setOpen(false)}
+              onOpenMemory={() => {
+                setOpen(false);
+                setMemoryOpen(true);
+              }}
+            />
+          </Suspense>
+        ) : null}
+        {memoryOpen ? (
+          <Suspense fallback={null}>
+            <MemorySheet open={memoryOpen} onOpenChange={setMemoryOpen} />
           </Suspense>
         ) : null}
       </div>

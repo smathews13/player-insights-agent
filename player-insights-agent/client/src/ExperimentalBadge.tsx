@@ -2,6 +2,7 @@ import {
   Bot,
   FileDiff,
   FlaskConical,
+  NotebookPen,
   Network,
   NotebookTabs,
   Route,
@@ -31,6 +32,7 @@ export type ExperimentalFeatureKind =
   | 'contract-observatory'
   | 'egress-controls'
   | 'genie-mcp'
+  | 'memory'
   | 'notebook-agent-sync'
   | 'resource-tags'
   | 'forecasting'
@@ -41,6 +43,7 @@ const EXPERIMENTAL_FEATURE_ICONS: Readonly<Record<ExperimentalFeatureKind, Lucid
   'contract-observatory': FileDiff,
   'egress-controls': Network,
   'genie-mcp': Bot,
+  memory: NotebookPen,
   'notebook-agent-sync': NotebookTabs,
   'resource-tags': Tags,
   forecasting: TrendingUp,

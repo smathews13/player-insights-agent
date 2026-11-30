@@ -139,7 +139,7 @@ describe('erasing one person', () => {
     const personLevel = store.statements.filter(({ params }) => !params.includes('conv-9'));
     expect(personLevel.length).toBeGreaterThanOrEqual(5);
     for (const { sql, params } of personLevel) {
-      expect(sql).toMatch(/WHERE (lower\(user_email\) = \$1|id = \$1)/);
+      expect(sql).toMatch(/WHERE (lower\(user_email\) = \$1|user_email = \$1|id = \$1)/);
       expect(params).toHaveLength(1);
       expect(String(params[0])).toMatch(/^(user:)?reader@example\.com$/);
     }

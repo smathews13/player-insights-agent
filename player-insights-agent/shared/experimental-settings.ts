@@ -21,6 +21,7 @@ export const ExperimentalSettingsSchema = z.object({
   egressControls: z.boolean().default(false),
   forecasting: z.boolean().default(false),
   genieCodeMcp: z.boolean().default(false),
+  memory: z.boolean().default(false),
   notebookAgentSync: z.boolean().default(false),
 });
 
@@ -31,5 +32,6 @@ export const ExperimentalSettingsPatchSchema = z.strictObject({
   egressControls: z.boolean().optional(),
   forecasting: z.boolean().optional(),
   genieCodeMcp: z.boolean().optional(),
+  memory: z.boolean().optional(),
   notebookAgentSync: z.boolean().optional(),
 });

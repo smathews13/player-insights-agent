@@ -377,6 +377,8 @@ with mlflow.start_run(run_name="log_player_insights_agent"):
             # observability nicety: a version logged without it fails to LOAD.
             str(ROOT / "llm_usage.py"),
             str(ROOT / "llm_routing.py"),
+            # Imported at module scope by agent.py to fence recalled preferences.
+            str(ROOT / "memory_context.py"),
             # Per-request Genie transport selection is part of the served
             # artifact; omitting it makes every logged version fail to load.
             str(ROOT / "genie_routing.py"),

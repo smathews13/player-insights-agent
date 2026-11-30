@@ -219,6 +219,8 @@ class DiscoveryRequest:
     approved_fields: tuple[tuple[str, str], ...] = ()
     approved_recommended: str = ""
     revision_note: str = ""
+    #: The asker's recalled preferences, already fenced by memory_context.py.
+    memory_context: str = ""
 
     def render(self) -> str:
         sections = ["Question:\n" + self.intent.strip()]
@@ -259,6 +261,8 @@ class DiscoveryRequest:
                 + "\n"
                 + FINDER_ATTACHMENT_END
             )
+        if self.memory_context:
+            sections.append(self.memory_context)
         return "\n\n".join(sections)
 
 
@@ -302,6 +306,7 @@ class DataSourceFinderAgent:
                     "request_chars": len(rendered),
                     "has_established_context": bool(request.established_context),
                     "has_attachment_context": bool(request.attachment_context),
+                    "has_memory_context": bool(request.memory_context),
                     "history_messages": 0,
                 }
             )

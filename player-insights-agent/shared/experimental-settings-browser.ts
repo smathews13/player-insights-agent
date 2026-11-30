@@ -12,6 +12,7 @@ export interface ExperimentalFeatures {
   egressControls: boolean;
   forecasting: boolean;
   genieCodeMcp?: boolean;
+  memory?: boolean;
   notebookAgentSync: boolean;
 }
 
@@ -22,6 +23,7 @@ export const EXPERIMENTAL_FEATURE_KEYS = [
   'egressControls',
   'forecasting',
   'genieCodeMcp',
+  'memory',
   'notebookAgentSync',
 ] as const;
 
@@ -32,6 +34,7 @@ export const NO_EXPERIMENTS: Readonly<ExperimentalFeatures> = {
   egressControls: false,
   forecasting: false,
   genieCodeMcp: false,
+  memory: false,
   notebookAgentSync: false,
 };
 
@@ -70,6 +73,7 @@ export function decodeExperimentalSettingsDocument(
       egressControls: settings.egressControls === true,
       forecasting: settings.forecasting === true,
       genieCodeMcp: settings.genieCodeMcp === true,
+      memory: settings.memory === true,
       notebookAgentSync: settings.notebookAgentSync === true,
     },
     revision: Number(revision),

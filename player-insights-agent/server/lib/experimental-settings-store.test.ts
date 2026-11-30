@@ -44,6 +44,7 @@ describe('deployment-wide Experimental settings', () => {
       egressControls: false,
       forecasting: false,
       genieCodeMcp: false,
+      memory: false,
       notebookAgentSync: false,
     });
     expect(db.row).toBeNull();
@@ -110,6 +111,7 @@ describe('deployment-wide Experimental settings', () => {
         egressControls: true,
         forecasting: true,
         genieCodeMcp: true,
+        memory: false,
         notebookAgentSync: true,
       },
       0,
@@ -124,6 +126,7 @@ describe('deployment-wide Experimental settings', () => {
         egressControls: false,
         forecasting: false,
         genieCodeMcp: false,
+        memory: false,
         notebookAgentSync: false,
       },
       on.revision,
@@ -136,6 +139,7 @@ describe('deployment-wide Experimental settings', () => {
       egressControls: false,
       forecasting: false,
       genieCodeMcp: false,
+      memory: false,
       notebookAgentSync: false,
     });
   });
@@ -149,6 +153,7 @@ describe('deployment-wide Experimental settings', () => {
         egressControls: false,
         forecasting: true,
         genieCodeMcp: true,
+        memory: false,
         notebookAgentSync: true,
         spIdentities: true,
       },
@@ -162,6 +167,7 @@ describe('deployment-wide Experimental settings', () => {
       egressControls: false,
       forecasting: true,
       genieCodeMcp: true,
+      memory: false,
       notebookAgentSync: true,
     });
     const saved = await writeExperimentalSettings(db as never, { forecasting: false }, 7, 'admin');

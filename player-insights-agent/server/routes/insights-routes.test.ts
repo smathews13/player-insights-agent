@@ -1500,6 +1500,24 @@ describe('serving request body', () => {
     expect(DEFAULT_RUNTIME_SETTINGS.answer.caveatsFirst).toBe(true);
   });
 
+  it('sends saved preferences as text only, and nothing when there are none', () => {
+    const ask = {
+      history: [{ role: 'user' as const, content: NONTRIVIAL_QUESTION }],
+      prompt: NONTRIVIAL_QUESTION,
+      conversationId: 'conv-1',
+      attachmentText: '',
+    };
+    expect(buildAskServingBody({ ...ask, memoryContext: [] }).custom_inputs).not.toHaveProperty('memory_context');
+    const body = buildAskServingBody({
+      ...ask,
+      memoryContext: [{ id: 'm1', text: 'Prefer bar charts.' }],
+    });
+    expect((body.custom_inputs as Record<string, unknown>).memory_context).toEqual({
+      version: 1,
+      entries: [{ text: 'Prefer bar charts.' }],
+    });
+  });
+
   it('injects the signed capability with its server-selected transport', () => {
     const body = buildAskServingBody({
       history: [{ role: 'user', content: NONTRIVIAL_QUESTION }],

@@ -31,6 +31,7 @@ describe('deployment-wide experimental feature contract', () => {
       egressControls: true,
       forecasting: true,
       genieCodeMcp: true,
+      memory: false,
       notebookAgentSync: true,
     };
     expect(ExperimentalSettingsSchema.parse(enabled)).toEqual(enabled);

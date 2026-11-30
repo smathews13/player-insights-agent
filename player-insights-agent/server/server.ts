@@ -96,6 +96,7 @@ createApp({
       { setupSpIdentityRoutes },
       { setupAppGroupsRoutes },
       { setupOrganizationRoutes },
+      { setupMemoryRoutes },
       { bootstrapSeedRoles, isAdminRoute },
       { respondToHandlerFailures },
     ] = await Promise.all([
@@ -130,6 +131,7 @@ createApp({
       import('./routes/sp-identity-routes'),
       import('./routes/app-groups-routes'),
       import('./routes/organization-routes'),
+      import('./routes/memory-routes'),
       import('./lib/admin-roles'),
       import('./lib/handler-failures'),
     ]);
@@ -198,6 +200,9 @@ createApp({
     // The account menu is user-scoped. Register it after the identity gate so a
     // message sender always comes from x-forwarded-email rather than the body.
     setupAccountRoutes(appkit);
+    // A person's own saved preferences. After the identity gate and the
+    // execution credential, which decide whose memories a request may touch.
+    setupMemoryRoutes(appkit);
     // After the identity gate: browse calls out as the signed-in user and must
     // refuse unidentified traffic rather than listing under nobody.
     setupBrowseRoutes(appkit);

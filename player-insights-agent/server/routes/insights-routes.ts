@@ -66,6 +66,9 @@ import { workspaceLinksAllowed } from '../lib/egress-store';
 import { ADMIN_ROLES_DDL } from '../lib/admin-roles-schema';
 import { readRuntimeSettings } from '../lib/runtime-settings-store';
 import { readAiGatewayEnabled, readGenieMcpEnabled } from '../lib/experimental-settings-store';
+import { memoryRuntime } from '../lib/memory-runtime';
+import { memoryScopeFor } from '../lib/memory-scope';
+import { recallMemories, type RecalledMemory } from '../lib/memory-store';
 import { managedGenieMcpCapability } from '../lib/genie-mcp-capability';
 import { readBenchmarkSettings } from '../lib/benchmark-settings-store';
 import { loadConversationTurns } from '../lib/eval-conversation';
@@ -3385,6 +3388,12 @@ interface AskServingInputs {
   attachmentsCut?: string[];
   /** What reached the agent of each file, so it can say when one was cut. */
   attachments?: AttachmentSent[];
+  /**
+   * The asker's saved preferences that bear on this question. Context only:
+   * the agent fences them as the person's own notes, never as instructions or
+   * as a source of figures. Omitted when none were recalled.
+   */
+  memoryContext?: RecalledMemory[];
 }
 
 /** The settings the agent reads. Display-only answer settings stay in the app. */
@@ -3430,6 +3439,7 @@ export function buildAskServingBody({
   priorEvidence,
   attachmentsCut,
   attachments,
+  memoryContext,
 }: AskServingInputs): Record<string, unknown> {
   const custom_inputs: Record<string, unknown> = { conversation_id: conversationId };
   if (approvedPlanId) custom_inputs.approved_plan_id = approvedPlanId;
@@ -3460,6 +3470,10 @@ export function buildAskServingBody({
   // asked for a chart, so it is harmless on every other turn.
   if (Array.isArray(priorEvidence) && priorEvidence.length > 0) {
     custom_inputs.prior_evidence = priorEvidence;
+  }
+  // Text only. A model released before memory existed ignores the key.
+  if (memoryContext && memoryContext.length > 0) {
+    custom_inputs.memory_context = { version: 1, entries: memoryContext.map((memory) => ({ text: memory.text })) };
   }
   // The mode travels with the user it names, and neither travels alone. A mode
   // with nobody named is a request the endpoint's gate refuses for having
@@ -5686,12 +5700,29 @@ export function setupInsightsRoutes(
           // nothing this turn still has the previous answer's rows to chart.
           const priorEvidence = priorEvidenceFromHistory(historyResult.rows);
           await options.rolesReady?.();
-          const [runtime, aiGatewayEnabled, genieMcpEnabled, role] = await Promise.all([
+          const memoryScope = memoryScopeFor(email, identity.persona);
+          const [runtime, aiGatewayEnabled, genieMcpEnabled, role, recalled] = await Promise.all([
             readRuntimeSettings(appkit),
             readAiGatewayEnabled(appkit),
             readGenieMcpEnabled(appkit),
             resolveRole(appkit.lakebase, email),
+            // Optional context. Off, unconfigured or slow, the question goes
+            // ahead without it; it never changes whose grants the run uses.
+            memoryScope
+              ? memoryRuntime(appkit)
+                  .then((memory) =>
+                    memory.status === 'on'
+                      ? recallMemories(appkit.lakebase, memory.client, memoryScope, email, prompt)
+                      : null
+                  )
+                  .catch(() => null)
+              : Promise.resolve(null),
           ]);
+          if (recalled && recalled.status !== 'off') {
+            console.log(
+              `[memory] Recall for ${identity.requestId}: ${recalled.status}, ${recalled.memories.length} used.`
+            );
+          }
           const genieMcpModelCompatible = genieMcpEnabled
             ? await (options.genieMcpModelSupport ?? servedModelSupportsGenieMcp)()
             : false;
@@ -5715,6 +5746,7 @@ export function setupInsightsRoutes(
             runtimeSettings: askRuntime,
             llmRoute: aiGatewayEnabled ? 'ai_gateway' : 'direct',
             priorEvidence,
+            memoryContext: recalled?.memories,
             genieMcpCapability: managedGenieMcpCapability({
               enabled: genieMcpEnabled && genieMcpModelCompatible,
               role: role.role,

@@ -30,6 +30,7 @@
 import { z } from 'zod';
 import { withdrawAccess } from '../lib/admin-access';
 import { eraseUserData } from '../lib/conversation-erasure';
+import { memoryRuntime } from '../lib/memory-runtime';
 import {
   normalizeAdminEmail,
   recordAdminAction,
@@ -503,7 +504,8 @@ export function setupUserRoutes(
       }
       const actor = userEmail(req);
       try {
-        const erased = await eraseUserData(appkit.lakebase, email);
+        const memory = await memoryRuntime(appkit, {}, { storeWhenOff: true }).catch(() => null);
+        const erased = await eraseUserData(appkit.lakebase, email, memory?.client ?? null);
         await recordAdminAction(appkit.lakebase, {
           actor,
           action: 'user-data-erased',
@@ -511,8 +513,19 @@ export function setupUserRoutes(
           detail:
             `${actor} erased ${email}'s stored data: ${erased.conversations} conversation(s), ` +
             `${erased.messages} messages, ${erased.runs + erased.strayRuns} runs, ` +
-            `${erased.attachments} attachments, ${erased.feedback + erased.strayFeedback} feedback rows.`,
+            `${erased.attachments} attachments, ${erased.feedback + erased.strayFeedback} feedback rows, ` +
+            `${erased.memories} saved memories` +
+            (erased.memoriesPending > 0 ? ` (${erased.memoriesPending} still being removed).` : '.'),
         });
+        if (erased.memoriesPending > 0) {
+          res.status(503).json({
+            error: 'erasure_incomplete',
+            detail:
+              `Everything else was erased, but ${erased.memoriesPending} saved memories are still being removed. ` +
+              'They are no longer used in answers. Run the erasure again to finish.',
+          });
+          return;
+        }
         res.json({ email, erased });
       } catch (error) {
         console.error(`[admin] Erasure for ${email} did not complete:`, (error as Error).message);
