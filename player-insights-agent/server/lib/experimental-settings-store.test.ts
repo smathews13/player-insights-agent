@@ -44,31 +44,23 @@ describe('deployment-wide Experimental settings', () => {
       egressControls: false,
       forecasting: false,
       genieCodeMcp: false,
-      memory: true,
+      memory: false,
       notebookAgentSync: false,
-      search: true,
+      search: false,
     });
     expect(db.row).toBeNull();
   });
 
-  it('turns Memory and Search on over a stored default, and keeps an administrator turning them off', async () => {
+  it('keeps Memory and Search off until an administrator turns them on', async () => {
     const db = new MemoryExperimentalDb();
     db.row = { settings: { memory: false, search: false, benchmarkLab: true }, revision: 3 };
-    const read = await readExperimentalSettings(db as never, { maxAgeMs: 0 });
-    expect(read.settings).toMatchObject({ memory: true, search: true, benchmarkLab: true });
-
-    const saved = await writeExperimentalSettings(db as never, { memory: false, search: false }, 3, 'admin');
-    expect(saved.settings).toMatchObject({ memory: false, search: false });
-    expect(db.row?.settings).toMatchObject({ memoryChoice: 'off', searchChoice: 'off' });
-    expect(db.row?.settings).not.toHaveProperty('memory');
-    expect(db.row?.settings).not.toHaveProperty('search');
     expect((await readExperimentalSettings(db as never, { maxAgeMs: 0 })).settings).toMatchObject({
       memory: false,
       search: false,
     });
-
-    await writeExperimentalSettings(db as never, { search: true }, saved.revision, 'admin');
-    expect(db.row?.settings).toMatchObject({ memoryChoice: 'off', searchChoice: 'on' });
+    const saved = await writeExperimentalSettings(db as never, { memory: true }, 3, 'admin');
+    expect(saved.settings).toMatchObject({ memory: true, search: false });
+    expect(db.row?.settings).toMatchObject({ memory: true });
   });
 
   it('turns AI Gateway on for a row whose stored false was only the old default', async () => {
@@ -190,9 +182,9 @@ describe('deployment-wide Experimental settings', () => {
       egressControls: false,
       forecasting: true,
       genieCodeMcp: true,
-      memory: true,
+      memory: false,
       notebookAgentSync: true,
-      search: true,
+      search: false,
     });
     const saved = await writeExperimentalSettings(db as never, { forecasting: false }, 7, 'admin');
     expect(saved.settings.notebookAgentSync).toBe(true);

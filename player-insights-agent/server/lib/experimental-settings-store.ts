@@ -24,16 +24,9 @@ export const EXPERIMENTAL_SETTINGS_TABLE = appTable('experimental_settings');
  */
 export const AI_GATEWAY_ROUTE_KEY = 'aiGatewayRoute';
 
-/**
- * Every default-on switch, and the key that holds an administrator's explicit
- * choice for it. Memory and Search shipped briefly as default-off booleans, so
- * a stored `memory: false` is the same kind of unchosen default as the legacy
- * `aiGateway: false` and is dropped the same way.
- */
+/** Every default-on switch, and the key that holds an administrator's explicit choice for it. */
 const DEFAULT_ON_CHOICES = {
   aiGateway: AI_GATEWAY_ROUTE_KEY,
-  memory: 'memoryChoice',
-  search: 'searchChoice',
 } as const satisfies Partial<Record<keyof ExperimentalFeatures, string>>;
 
 type DefaultOnFeature = keyof typeof DEFAULT_ON_CHOICES;
@@ -156,7 +149,7 @@ export async function readAiGatewayEnabled(client: LakebaseReader): Promise<bool
  */
 export async function readMemoryEnabled(client: LakebaseReader): Promise<boolean> {
   try {
-    return (await readExperimentalSettings(client)).settings.memory !== false;
+    return (await readExperimentalSettings(client)).settings.memory === true;
   } catch (error) {
     console.warn('[experimental-settings] Memory state could not be read; leaving it off:', (error as Error).message);
     return false;
@@ -166,7 +159,7 @@ export async function readMemoryEnabled(client: LakebaseReader): Promise<boolean
 /** Whether reference search is on. Same rules as {@link readMemoryEnabled}. */
 export async function readSearchEnabled(client: LakebaseReader): Promise<boolean> {
   try {
-    return (await readExperimentalSettings(client)).settings.search !== false;
+    return (await readExperimentalSettings(client)).settings.search === true;
   } catch (error) {
     console.warn('[experimental-settings] Search state could not be read; leaving it off:', (error as Error).message);
     return false;

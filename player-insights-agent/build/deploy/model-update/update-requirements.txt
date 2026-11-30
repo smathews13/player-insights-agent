@@ -1,0 +1,9 @@
+databricks-mcp>=0.9.2
+databricks-sdk>=0.81.0
+cryptography>=44.0.0
+httpx>=0.27,<1
+mlflow>=3.14.0
+openai>=1.66.0,<3
+pydantic>=2.10.0
+sqlglot>=30.14.0
+databricks-agents

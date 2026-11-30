@@ -24,7 +24,7 @@ describe('staged Settings saves', () => {
     expect(unsavedChangesLabel(dirtyCount)).toBe('Unsaved changes');
     expect(settingsSaveDisabled(false, dirtyCount, true)).toBe(false);
     expect(PAGE).toContain("withExperimentalFeature(current, 'forecasting', enabled)");
-    expect(PAGE).toContain('saveExperimentalSettings(experimentalRevision, patch)');
+    expect(PAGE).toContain('saveExperimentalSettings(experimentalRevision, patch, acceptance)');
   });
 
   it('counts each key once after repeated edits and returns to clean when reverted', () => {

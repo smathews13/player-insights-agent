@@ -99,6 +99,8 @@ createApp({
       { setupMemoryRoutes },
       { setupSearchRoutes },
       { startSearchMaintenance },
+      { setupModelUpdateRoutes },
+      { startModelUpdatePoller },
       { bootstrapSeedRoles, isAdminRoute },
       { respondToHandlerFailures },
     ] = await Promise.all([
@@ -136,6 +138,8 @@ createApp({
       import('./routes/memory-routes'),
       import('./routes/search-routes'),
       import('./lib/search-runtime'),
+      import('./routes/model-update-routes'),
+      import('./lib/model-update'),
       import('./lib/admin-roles'),
       import('./lib/handler-failures'),
     ]);
@@ -169,6 +173,11 @@ createApp({
     // is ready; a deployment never needs a setup step for it.
     void storeReady.then(
       () => startSearchMaintenance(appkit),
+      () => undefined
+    );
+    // Follows a model update an administrator accepted, across restarts.
+    void storeReady.then(
+      () => startModelUpdatePoller(appkit),
       () => undefined
     );
     readiness.roles = storeReady
@@ -214,6 +223,7 @@ createApp({
     // execution credential, which decide whose memories a request may touch.
     setupMemoryRoutes(appkit);
     setupSearchRoutes(appkit);
+    setupModelUpdateRoutes(appkit);
     // After the identity gate: browse calls out as the signed-in user and must
     // refuse unidentified traffic rather than listing under nobody.
     setupBrowseRoutes(appkit);

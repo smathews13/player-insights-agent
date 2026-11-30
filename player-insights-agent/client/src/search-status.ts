@@ -15,13 +15,12 @@ export function searchStatusSentence(status: SearchStatus): string {
     status.state === 'ready'
       ? `Searching ${status.entries} table description${status.entries === 1 ? '' : 's'} with ${ranking}.`
       : status.state === 'preparing'
-        ? 'Preparing reference search.'
+        ? 'Preparing Agent Search.'
         : status.state === 'empty'
           ? 'Nothing to search yet.'
           : status.state === 'off'
             ? ''
-            : 'Reference search is unavailable.';
-  const waiting =
-    status.state === 'ready' && !status.applied ? 'Answers start using it once this app’s agent is next updated.' : '';
-  return [lead, waiting, status.detail].filter(Boolean).join(' ');
+            : 'Agent Search is unavailable.';
+  if (status.state === 'off') return '';
+  return [lead, status.detail].filter(Boolean).join(' ');
 }

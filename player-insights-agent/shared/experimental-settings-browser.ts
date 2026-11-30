@@ -36,9 +36,9 @@ export const NO_EXPERIMENTS: Readonly<ExperimentalFeatures> = {
   egressControls: false,
   forecasting: false,
   genieCodeMcp: false,
-  memory: true,
+  memory: false,
   notebookAgentSync: false,
-  search: true,
+  search: false,
 };
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -53,7 +53,7 @@ function record(value: unknown): Record<string, unknown> | null {
  * Exact booleans and a nonnegative integer are the full contract. Unknown
  * response fields are ignored for forward compatibility. Missing known flags
  * take their default, matching the authoritative server schema for legacy rows:
- * AI Gateway, Memory and Search on, everything else off.
+ * AI Gateway on, everything else off.
  */
 export function decodeExperimentalSettingsDocument(
   value: unknown
@@ -77,9 +77,9 @@ export function decodeExperimentalSettingsDocument(
       egressControls: settings.egressControls === true,
       forecasting: settings.forecasting === true,
       genieCodeMcp: settings.genieCodeMcp === true,
-      memory: settings.memory !== false,
+      memory: settings.memory === true,
       notebookAgentSync: settings.notebookAgentSync === true,
-      search: settings.search !== false,
+      search: settings.search === true,
     },
     revision: Number(revision),
   };

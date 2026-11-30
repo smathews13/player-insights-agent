@@ -155,8 +155,8 @@ variables:
   llm_gateway:
     description: >-
       Transport for llm_gateway_endpoint. Empty means no Gateway capability.
-      Use `mlflow` or `openai`; the experimental setting still defaults OFF and
-      Gateway failures never fall back to the direct route.
+      Use `mlflow` or `openai`; the runtime setting defaults ON, and Gateway
+      failures never fall back to the direct route.
     default: ""
   manifest_source:
     description: >-

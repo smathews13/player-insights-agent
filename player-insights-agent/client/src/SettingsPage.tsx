@@ -6,6 +6,8 @@ import { DeploymentVariablesPanel } from './DeploymentVariablesPanel';
 import { EnvironmentPanel } from './EnvironmentPanel';
 import { ExperimentalFeatureName, ExperimentalStatus } from './ExperimentalBadge';
 import { SearchStatusLine } from './SearchStatusLine';
+import { ModelUpdateDialog, ModelUpdateLine } from './ModelUpdateParts';
+import { fetchModelUpdateOverview, turningOnRunsUpdate, type ModelUpdateOverview } from './model-update-api';
 import { ResourceTagsPanel } from './ResourceTagsPanel';
 import {
   NO_EXPERIMENTS,
@@ -194,6 +196,35 @@ export function SettingsPage({
   const [draftFeatures, setDraftFeatures] = useState<ExperimentalFeatures>(() => ({ ...features }));
   const [savedFeatures, setSavedFeatures] = useState<ExperimentalFeatures>(() => ({ ...features }));
   const [experimentalRevision, setExperimentalRevision] = useState(experimentalRevisionProp);
+  const [modelUpdate, setModelUpdate] = useState<ModelUpdateOverview | null>(null);
+  const [updateAccepted, setUpdateAccepted] = useState(false);
+  const [confirming, setConfirming] = useState<'memory' | 'search' | null>(null);
+  const adminView = showsAdminSurfaces(role.state);
+  useEffect(() => {
+    if (!adminView || active !== 'experimental') return;
+    let live = true;
+    const load = () =>
+      void fetchModelUpdateOverview().then((overview) => {
+        if (live) setModelUpdate(overview);
+      });
+    load();
+    const timer = window.setInterval(load, 30_000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [active, adminView]);
+  const switchContextFeature = useCallback(
+    (kind: 'memory' | 'search', enabled: boolean) => {
+      if (enabled && !updateAccepted && turningOnRunsUpdate(modelUpdate)) {
+        setConfirming(kind);
+        return;
+      }
+      setDraftFeatures((current) => withExperimentalFeature(current, kind, enabled));
+      setSaveState(SETTINGS_SAVE_IDLE);
+    },
+    [modelUpdate, updateAccepted]
+  );
   const sections = availableSettingsSections(savedFeatures).filter((section) =>
     settingsSectionVisible(section.id, role.state)
   );
@@ -224,19 +255,24 @@ export function SettingsPage({
       const patch = Object.fromEntries(
         featureChanges.map((key) => [key, draftFeatures[key as keyof ExperimentalFeatures]])
       ) as Partial<ExperimentalFeatures>;
+      const turnsOnContext = patch.memory === true || patch.search === true;
+      const acceptance = updateAccepted && turnsOnContext ? { modelUpdate: 'accepted' as const } : {};
       let document: ExperimentalSettingsDocument;
       try {
-        document = await saveExperimentalSettings(experimentalRevision, patch);
+        document = await saveExperimentalSettings(experimentalRevision, patch, acceptance);
       } catch (error) {
         setDraftFeatures({ ...savedFeatures });
+        setUpdateAccepted(false);
         throw error;
       }
+      setUpdateAccepted(false);
+      if (turnsOnContext) void fetchModelUpdateOverview().then(setModelUpdate);
       setDraftFeatures({ ...document.settings });
       setSavedFeatures({ ...document.settings });
       setExperimentalRevision(document.revision);
       onExperimentalSaved(document);
     }
-  }, [draftFeatures, experimentalRevision, featureChanges, onExperimentalSaved, savedFeatures]);
+  }, [draftFeatures, experimentalRevision, featureChanges, onExperimentalSaved, savedFeatures, updateAccepted]);
 
   const form =
     active === 'runtime' || active === 'appearance'
@@ -447,11 +483,18 @@ export function SettingsPage({
                     </tr>
                     <tr>
                       <td>
-                        <ExperimentalFeatureName kind="memory">Memory</ExperimentalFeatureName>
+                        <ExperimentalFeatureName kind="memory">Agent Memory</ExperimentalFeatureName>
                         <p className="settings-row-note">
-                          On by default. Lets each person save answer preferences that later questions use, without
-                          changing whose data access a question uses.
+                          Lets each person save answer preferences that later questions use, without changing whose data
+                          access a question uses.
                         </p>
+                        {adminView ? (
+                          <ModelUpdateLine
+                            overview={modelUpdate}
+                            featureOn={usesMemory(savedFeatures)}
+                            onChanged={setModelUpdate}
+                          />
+                        ) : null}
                       </td>
                       <td className="exp-feature-status">
                         <ExperimentalStatus on={usesMemory(draftFeatures)} />
@@ -461,23 +504,27 @@ export function SettingsPage({
                           <Switch
                             checked={usesMemory(draftFeatures)}
                             disabled={!experimentalLoaded || !showsAdminSurfaces(role.state)}
-                            onCheckedChange={(enabled) => {
-                              setDraftFeatures((current) => withExperimentalFeature(current, 'memory', enabled));
-                              setSaveState(SETTINGS_SAVE_IDLE);
-                            }}
-                            aria-label="Enable Memory"
+                            onCheckedChange={(enabled) => switchContextFeature('memory', enabled)}
+                            aria-label="Enable Agent Memory"
                           />
                         </div>
                       </td>
                     </tr>
                     <tr>
                       <td>
-                        <ExperimentalFeatureName kind="search">Reference search</ExperimentalFeatureName>
+                        <ExperimentalFeatureName kind="search">Agent Search</ExperimentalFeatureName>
                         <p className="settings-row-note">
-                          On by default. Gives each question the descriptions of the tables it most likely needs, from
-                          Lakebase, limited to tables the asker can see.
+                          Gives each question the descriptions of the tables it most likely needs, from Lakebase,
+                          limited to tables the asker can see.
                         </p>
-                        {showsAdminSurfaces(role.state) ? <SearchStatusLine /> : null}
+                        {adminView && usesSearch(savedFeatures) ? <SearchStatusLine /> : null}
+                        {adminView ? (
+                          <ModelUpdateLine
+                            overview={modelUpdate}
+                            featureOn={usesSearch(savedFeatures)}
+                            onChanged={setModelUpdate}
+                          />
+                        ) : null}
                       </td>
                       <td className="exp-feature-status">
                         <ExperimentalStatus on={usesSearch(draftFeatures)} />
@@ -487,11 +534,8 @@ export function SettingsPage({
                           <Switch
                             checked={usesSearch(draftFeatures)}
                             disabled={!experimentalLoaded || !showsAdminSurfaces(role.state)}
-                            onCheckedChange={(enabled) => {
-                              setDraftFeatures((current) => withExperimentalFeature(current, 'search', enabled));
-                              setSaveState(SETTINGS_SAVE_IDLE);
-                            }}
-                            aria-label="Enable reference search"
+                            onCheckedChange={(enabled) => switchContextFeature('search', enabled)}
+                            aria-label="Enable Agent Search"
                           />
                         </div>
                       </td>
@@ -699,6 +743,18 @@ export function SettingsPage({
       </footer>
       {discardOpen ? (
         <SettingsDiscardDialog onKeepEditing={() => setDiscardOpen(false)} onDiscard={discardChanges} />
+      ) : null}
+      {confirming ? (
+        <ModelUpdateDialog
+          feature={confirming === 'memory' ? 'Agent Memory' : 'Agent Search'}
+          onCancel={() => setConfirming(null)}
+          onAccept={() => {
+            setUpdateAccepted(true);
+            setDraftFeatures((current) => withExperimentalFeature(current, confirming, true));
+            setSaveState(SETTINGS_SAVE_IDLE);
+            setConfirming(null);
+          }}
+        />
       ) : null}
     </Dialog>
   );

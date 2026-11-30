@@ -166,7 +166,7 @@ describe('flipping it is wired to something', () => {
     const layout = readFileSync(new URL('Layout.tsx', import.meta.url), 'utf8');
     const settings = readFileSync(new URL('SettingsPage.tsx', import.meta.url), 'utf8');
     expect(layout).toContain('loadExperimentalSettings()');
-    expect(settings).toContain('saveExperimentalSettings(experimentalRevision, patch)');
+    expect(settings).toContain('saveExperimentalSettings(experimentalRevision, patch, acceptance)');
     expect(layout).not.toContain('persistExperimentalFeatures');
   });
 
@@ -181,7 +181,7 @@ describe('flipping it is wired to something', () => {
     expect(source).toContain("withExperimentalFeature(current, 'forecasting', enabled)");
     expect(source).toContain("withExperimentalFeature(current, 'egressControls', enabled)");
     expect(source).toContain("withExperimentalFeature(current, 'notebookAgentSync', enabled)");
-    expect(source).toContain('saveExperimentalSettings(experimentalRevision, patch)');
+    expect(source).toContain('saveExperimentalSettings(experimentalRevision, patch, acceptance)');
     expect(source).not.toMatch(/SP identities|spIdentityEnabled|persistSpIdentityMode/);
     const rows = [
       'Egress controls panel',

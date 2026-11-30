@@ -49,7 +49,7 @@ export interface SearchDeps {
   now?: () => number;
 }
 
-export const SEARCH_OFF_DETAIL = 'An administrator turned off reference search for this app.';
+export const SEARCH_OFF_DETAIL = 'An administrator has not turned on Agent Search for this app.';
 
 let setupCache: SearchSetup | null = null;
 

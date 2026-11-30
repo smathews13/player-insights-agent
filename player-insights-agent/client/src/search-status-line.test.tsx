@@ -21,13 +21,14 @@ describe('reference search status line', () => {
     );
   });
 
-  it('says when answers start using it, and passes on what an administrator can do', () => {
-    expect(searchStatusSentence({ ...READY, applied: false, detail: 'Grant BROWSE.' })).toBe(
-      'Searching 12 table descriptions with Postgres text search ranking. Answers start using it once this app’s agent is next updated. Grant BROWSE.'
+  it('passes on what an administrator can do, and says nothing while it is off', () => {
+    expect(searchStatusSentence({ ...READY, detail: 'Grant BROWSE.' })).toBe(
+      'Searching 12 table descriptions with Postgres text search ranking. Grant BROWSE.'
     );
     expect(searchStatusSentence({ ...READY, state: 'unavailable', detail: 'No vector extension.' })).toBe(
-      'Reference search is unavailable. No vector extension.'
+      'Agent Search is unavailable. No vector extension.'
     );
+    expect(searchStatusSentence({ ...READY, state: 'off', detail: 'Not turned on.' })).toBe('');
   });
 
   it('renders nothing while loading or when turned off without a reason', () => {

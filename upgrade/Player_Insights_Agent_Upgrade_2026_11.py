@@ -210,6 +210,55 @@ for space in SPACES:
 
 # COMMAND ----------
 
+# MAGIC %md ## Let the app update its own agent model
+# MAGIC
+# MAGIC Turning on Agent Memory or Agent Search in the app runs a one-time model update as the
+# MAGIC app's service principal. It keeps every current setting and changes only the agent code.
+# MAGIC These grants let it register the new version and switch the endpoint to it.
+
+# COMMAND ----------
+
+ensure(
+    "serving-endpoints",
+    endpoint.get("id") or ENDPOINT,
+    [("service_principal_name", APP_SP, "CAN_MANAGE")],
+    "The app may update its serving endpoint",
+)
+
+step("The app may add versions to its registered model")
+try:
+    routes = ((endpoint.get("config") or {}).get("traffic_config") or {}).get("routes") or []
+    live = next((r for r in routes if int(r.get("traffic_percentage") or 0) == 100), {})
+    entity = next(
+        (
+            e
+            for e in (endpoint.get("config") or {}).get("served_entities") or []
+            if e.get("name") == live.get("served_entity_name")
+        ),
+        {},
+    )
+    MODEL = entity.get("entity_name") or ""
+    if MODEL.count(".") != 2:
+        raise RuntimeError("the endpoint is not serving a Unity Catalog model version")
+    catalog, schema, _ = MODEL.split(".")
+    grants = [
+        f"GRANT USE CATALOG ON CATALOG `{catalog}` TO `{APP_SP}`",
+        f"GRANT USE SCHEMA ON SCHEMA `{catalog}`.`{schema}` TO `{APP_SP}`",
+        f"GRANT EXECUTE, CREATE MODEL VERSION ON MODEL `{catalog}`.`{schema}`.`{MODEL.split('.')[2]}` "
+        f"TO `{APP_SP}`",
+    ]
+    for statement in grants:
+        print(f"  {'running' if APPLY else 'would run'}: {statement}")
+        if APPLY:
+            spark.sql(statement)  # noqa: F821  (the notebook's Spark session)
+    if APPLY:
+        print("  granted")
+except Exception as error:  # noqa: BLE001
+    PROBLEMS.append(f"Model version grant: {error}")
+    print(f"  WARNING: {error}")
+
+# COMMAND ----------
+
 # MAGIC %md ## Limit the MLflow experiment
 
 # COMMAND ----------

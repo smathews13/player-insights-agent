@@ -194,8 +194,8 @@ describe('Settings modal', () => {
       'Projects 7- and 30-day costs from configurable usage assumptions.',
       'Adds an administrator-only Contract tab for comparing backend handoff fields with the frontend validators and reviewing recent handoff failures.',
       'Runs repeatable evaluation suites against saved test questions.',
-      'On by default. Lets each person save answer preferences that later questions use, without changing whose data access a question uses.',
-      'On by default. Gives each question the descriptions of the tables it most likely needs, from Lakebase, limited to tables the asker can see.',
+      'Lets each person save answer preferences that later questions use, without changing whose data access a question uses.',
+      'Gives each question the descriptions of the tables it most likely needs, from Lakebase, limited to tables the asker can see.',
     ]) {
       expect(featureTable).toContain(description);
     }
@@ -228,8 +228,8 @@ describe('Settings modal', () => {
       ['AI Gateway', 'ai-gateway', 'lucide-route'],
       ['Egress controls panel', 'egress-controls', 'lucide-network'],
       ['Genie MCP', 'genie-mcp', 'lucide-bot'],
-      ['Memory', 'memory', 'lucide-notebook-pen'],
-      ['Reference search', 'search', 'lucide-text-search'],
+      ['Agent Memory', 'memory', 'lucide-notebook-pen'],
+      ['Agent Search', 'search', 'lucide-text-search'],
       ['Notebook agent sync', 'notebook-agent-sync', 'lucide-notebook-tabs'],
       ['Resource tags', 'resource-tags', 'lucide-tags'],
       ['Forecasting', 'forecasting', 'lucide-trending-up'],

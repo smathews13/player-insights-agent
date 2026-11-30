@@ -73,7 +73,7 @@ export type MemoryRuntime =
   | { status: 'off'; client: MemoryStoreClient | null; detail: string }
   | { status: 'unavailable'; client: null; detail: string };
 
-export const MEMORY_OFF_DETAIL = 'An administrator has not turned on Memory for this app.';
+export const MEMORY_OFF_DETAIL = 'An administrator has not turned on Agent Memory for this app.';
 
 /**
  * The memory state for a request.

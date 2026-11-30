@@ -32,13 +32,14 @@ export async function loadExperimentalSettings(): Promise<ExperimentalSettingsDo
 
 export async function saveExperimentalSettings(
   revision: number,
-  patch: Partial<ExperimentalFeatures>
+  patch: Partial<ExperimentalFeatures>,
+  options: { modelUpdate?: 'accepted' } = {}
 ): Promise<ExperimentalSettingsDocument> {
   return experimentalSettingsFromResponse(
     await fetch('/api/admin/experimental-settings', {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ revision, patch }),
+      body: JSON.stringify({ revision, patch, ...options }),
     })
   );
 }
