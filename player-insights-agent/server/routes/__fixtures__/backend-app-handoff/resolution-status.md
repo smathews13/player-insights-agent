@@ -12,7 +12,7 @@ note is controlling: the `agent/` folder here is not the backend served by
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Fixed: a declared answer that fails validation returns `OUTPUT_SCHEMA_VIOLATION`; duplicate prose cannot disguise lost structured evidence. | Backend still owns the emitted answer shape.                                                                                    |
 | 2   | Fixed: an empty takeaway is valid, so figures, sources, SQL, and trace data survive.                                                        | Empty takeaway remains a valid backend presentation choice.                                                                     |
-| 3   | Ready: the app renders `content` independently of narrative.                                                                                | Fixed in backend source by MIT-14735; not live until the backend owner logs and serves a new model version.                     |
+| 3   | Ready: the app renders `content` independently of narrative.                                                                                | Fixed in backend source by TICKET-14735; not live until the backend owner logs and serves a new model version.                     |
 | 4   | Fixed: a declared malformed or empty plan returns `OUTPUT_SCHEMA_VIOLATION`; it cannot become prose or an approval card.                    | Backend owns the plan shape.                                                                                                    |
 | 5   | Fixed: `genie_spaces` and `resource_calls` survive client normalization and reload.                                                         | Backend owns whether those fields are emitted.                                                                                  |
 | 6   | Guarded: a budget-capped answer remains usable and its caveat is rendered.                                                                  | Soft deadline-answer behavior remains backend-owned. Changes in this repo's `agent/` copy do not alter it.                      |
@@ -25,7 +25,7 @@ note is controlling: the `agent/` folder here is not the backend served by
 | 13  | Fixed: backend exceptions become `DEPENDENCY_UNAVAILABLE` with redacted provider evidence and no substitute answer.                         | Backend still owns the exception.                                                                                               |
 | 14  | Fixed: stage-less and plan streams are not retried on a blocking transport.                                                                 | None.                                                                                                                           |
 | 15  | Documented: the app and runbook read the exact wire copy from root-span chunk events.                                                       | Root Outputs remain backend-owned. The instrumentation added to this repo's `agent/` copy is only a proposal, not a served fix. |
-| 16  | Ready: legacy unversioned core payloads are accepted and unknown versions fail visibly.                                                     | Agreed strings are `pia.answer/1`, `pia.plan/1`, and `pia.clarification/1`; backend emission begins with MIT-14749.             |
+| 16  | Ready: legacy unversioned core payloads are accepted and unknown versions fail visibly.                                                     | Agreed strings are `pia.answer/1`, `pia.plan/1`, and `pia.clarification/1`; backend emission begins with TICKET-14749.             |
 | 17  | Fixed: a declared future response type cannot fall through to its text duplicate; unknown contracts fail visibly during rolling deploys.    | App support must ship before backend emission.                                                                                  |
 | 18  | Fixed: unknown answer and plan fields are preserved and emit `PIA_CONTRACT_DRIFT` with field paths but no payload values.                   | Backend owns contract changes and updates `template.json` with them.                                                            |
 
@@ -49,9 +49,9 @@ Deploy from Git updates only the app. It closes the app-owned parsing,
 rendering, stream, deadline, and telemetry gaps above, but never changes the
 model serving behind the configured endpoint.
 
-Backend changes belong in `T2-Marketing-Technology/dbx-player-insights-agent`.
-The backend owner must log and serve a new model version for MIT-14735,
-MIT-14749, or any other backend fix to become live. Changes under `agent/` in
+Backend changes belong in `<customer-org>/<backend-repo>`.
+The backend owner must log and serve a new model version for TICKET-14735,
+TICKET-14749, or any other backend fix to become live. Changes under `agent/` in
 this repository do not do that. During a rolling update, the app accepts legacy
 unversioned payloads, refuses unknown versions visibly, and must ship support
 for a new version before the backend starts emitting it.

@@ -14,6 +14,7 @@ export function organizationFromRow(row: OrganizationProfileRow): OrganizationMa
     name: row.name,
     monogram: row.monogram,
     logoKey: row.logoKey,
+    ...(row.logoUrl ? { logoUrl: row.logoUrl } : {}),
     ariaLabel: `Organization: ${row.name}`,
     fallback: 'monogram',
   };

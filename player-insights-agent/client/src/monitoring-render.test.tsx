@@ -51,8 +51,8 @@ const TEST_ORGANIZATIONS: readonly OrganizationMapping[] = [
   },
   {
     id: '2k',
-    domain: '2k.com',
-    domainSuffixes: ['2k.com'],
+    domain: 'contoso.example',
+    domainSuffixes: ['contoso.example'],
     name: 'Contoso Games',
     monogram: 'Contoso',
     logoKey: 'monogram',
@@ -61,12 +61,13 @@ const TEST_ORGANIZATIONS: readonly OrganizationMapping[] = [
   },
   {
     id: 'acme-interactive',
-    domain: 'take2games.com',
-    domainSuffixes: ['take2games.com'],
-    name: 'Take-Two Interactive',
-    monogram: 'T2',
+    domain: 'acme-games.example',
+    domainSuffixes: ['acme-games.example'],
+    name: 'Acme Interactive',
+    monogram: 'AC',
     logoKey: 'monogram',
-    ariaLabel: 'Organization: Take-Two Interactive',
+    logoUrl: '/api/organizations/logo/acme-games.example?v=1',
+    ariaLabel: 'Organization: Acme Interactive',
     fallback: 'monogram',
   },
 ];
@@ -2062,7 +2063,7 @@ describe('the per-user panel', () => {
         identitySeed={{
           role: 'admin',
           persona: { id: 'analyst', name: 'Business Analyst' },
-          organization: testOrganizationForEmail('reader@2k.com'),
+          organization: testOrganizationForEmail('reader@contoso.example'),
         }}
       />
     );
@@ -2188,8 +2189,8 @@ describe('the per-user panel', () => {
     const markup = render(
       <PersonPanel
         panel={panel({
-          email: 'customer.admin@take2games.com',
-          organization: testOrganizationForEmail('customer.admin@take2games.com'),
+          email: 'customer.admin@acme-games.example',
+          organization: testOrganizationForEmail('customer.admin@acme-games.example'),
         })}
         now={NOW}
         rangeLabel="last 7 days"
@@ -2200,14 +2201,14 @@ describe('the per-user panel', () => {
 
     expect(markup).toContain('class="identity-chip organization-user-badge user-profile-modal-identity-chip"');
     expect(markup).toContain('data-organization-id="acme-interactive"');
-    expect(markup).toContain('aria-label="Organization: Take-Two Interactive"');
+    expect(markup).toContain('aria-label="Organization: Acme Interactive"');
     expect(markup).toMatch(/data-organization-id="acme-interactive"[^>]*data-organization-mark="raw"[^>]*><img/);
     expect(markup.indexOf('data-organization-mark="raw"')).toBeLessThan(markup.indexOf('identity-chip-name'));
     expect(markup).toContain('roster-organization-logo-image');
-    expect(markup).toContain('customer.admin@take2games.com');
+    expect(markup).toContain('customer.admin@acme-games.example');
     expect(markup).toContain('user-profile-modal-identity-chip');
     expect(markup).not.toContain('user-profile-modal-organization');
-    expect(occurrences(markup, 'Organization: Take-Two Interactive')).toBe(1);
+    expect(occurrences(markup, 'Organization: Acme Interactive')).toBe(1);
     expect(markup).not.toContain('lucide-user-round');
     expect(markup).not.toContain('>FP<');
   });

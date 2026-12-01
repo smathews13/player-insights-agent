@@ -17,6 +17,21 @@ workspace. No bundle deploy, and nothing to install on a laptop.
 - Group-based admin roles come only from each person's own directory record.
 - Agent Memory and Agent Search are new, off until an Admin turns them on in
   Settings → Experimental; see below.
+- Your own branding: the app no longer ships any organization's name or logo.
+  See "Your organization's name and logo" below.
+
+## Your organization's name and logo
+
+After this upgrade, people from your email domain show with a short initials
+badge until an Admin sets your organization back up, once:
+
+1. **Settings → Identity → Organizations**: add your email domain with your
+   organization's name and short mark, and **Save**. Then choose **Logo** on
+   that row and upload your logo (PNG, JPEG or WebP, up to 256 KB).
+2. **Settings → Appearance → Branding**: set the app name, app logo, sign-in
+   text, home welcome and example questions, and footer, as you want them.
+
+Both are stored in the app's own Lakebase and survive every Deploy from Git.
 
 ## Agent Memory and Agent Search
 

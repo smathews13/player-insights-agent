@@ -44,13 +44,6 @@ describe('organization mapping', () => {
         logoKey: 'databricks',
         fallback: 'monogram',
       },
-      {
-        id: 'acme-interactive',
-        name: 'Take-Two Interactive',
-        domain: 'take2games.com',
-        logoKey: 'acme',
-        fallback: 'monogram',
-      },
     ]);
     for (const organization of ORGANIZATION_MANIFEST) {
       expect(organization.domainSuffixes).toContain(organization.domain);
@@ -74,8 +67,8 @@ describe('organization mapping', () => {
 
   it.each([
     ['leader@labs.databricks.com', 'databricks'],
-    ['producer@take2games.com', 'acme-interactive'],
-    ['artist@2k.com', 'domain:2k.com'],
+    ['producer@acme.example', 'domain:acme.example'],
+    ['artist@contoso.example', 'domain:contoso.example'],
     ['designer@northwindgames.com', 'domain:northwindgames.com'],
   ])('maps canonical organization domains for %s', (email, id) => {
     expect(organizationForEmail(email, []).id).toBe(id);
@@ -179,18 +172,47 @@ describe('organization mapping', () => {
   describe('admin-edited profiles', () => {
     it('renames a built-in organization by domain without changing its id, logo or other domains', () => {
       const mappings = parseOrganizationMappings(undefined, [
-        { domain: 'take2games.com', name: 'Studio Games', monogram: 'SG' },
+        { domain: 'databricks.com', name: 'Databricks Inc', monogram: 'DI' },
       ]);
-      const entry = mappings.find((candidate) => candidate.id === 'acme-interactive');
+      const entry = mappings.find((candidate) => candidate.id === 'databricks');
       expect(entry).toMatchObject({
-        name: 'Studio Games',
-        monogram: 'SG',
-        ariaLabel: 'Organization: Studio Games',
-        logoKey: 'acme',
-        domain: 'take2games.com',
+        name: 'Databricks Inc',
+        monogram: 'DI',
+        ariaLabel: 'Organization: Databricks Inc',
+        logoKey: 'databricks',
+        domain: 'databricks.com',
       });
-      expect(entry?.domainSuffixes).toEqual(['take2games.com']);
-      expect(organizationForEmail('dev@take2games.com', mappings).name).toBe('Studio Games');
+      expect(organizationForEmail('dev@example.com', mappings).name).toBe('Databricks Inc');
+    });
+
+    it("gives a customer's own organization its name and uploaded logo from the stored profile", () => {
+      const mappings = parseOrganizationMappings(undefined, [
+        { domain: 'acme.example', name: 'Acme Interactive', monogram: 'AI', logoVersion: 1700000000000 },
+      ]);
+      expect(organizationForEmail('producer@acme.example', mappings)).toMatchObject({
+        id: 'domain:acme.example',
+        name: 'Acme Interactive',
+        monogram: 'AI',
+        logoUrl: '/api/organizations/logo/acme.example?v=1700000000000',
+      });
+    });
+
+    it('keeps a configuration that names a retired logo, showing its monogram', () => {
+      const mappings = parseOrganizationMappings(
+        JSON.stringify([
+          {
+            id: 'acme',
+            domain: 'acme.example',
+            domainSuffixes: ['acme.example'],
+            name: 'Acme',
+            monogram: 'AC',
+            logoKey: 'acme',
+            ariaLabel: 'Organization: Acme',
+            fallback: 'monogram',
+          },
+        ])
+      );
+      expect(organizationForEmail('a@acme.example', mappings)).toMatchObject({ id: 'acme', logoKey: 'monogram' });
     });
 
     it('survives the client re-merge, where the built-in entry must not shadow the edit', () => {

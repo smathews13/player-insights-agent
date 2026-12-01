@@ -55,6 +55,7 @@ import { prefetchLazyRoute } from './lazy-routes';
 import { monitoringTabHref } from './monitoring-session';
 import { browserMotionRuns, startRouteEnter } from './motion-transitions';
 import { useStartupReadiness } from './startup-readiness';
+import { useBranding } from './branding';
 
 const SettingsPage = lazy(() => import('./SettingsPage').then((loaded) => ({ default: loaded.SettingsPage })));
 const AccountMenu = lazy(() => import('./AccountMenu').then((loaded) => ({ default: loaded.AccountMenu })));
@@ -722,6 +723,7 @@ export function Layout() {
             context={{ features, setFeature, role, subject: identity.signedInAs } satisfies AppOutletContext}
           />
         </main>
+        <BrandFooter />
         {/* The role is handed down because this modal is a sibling of Outlet,
           not a descendant of its context. Settings owns pane-level visibility:
           consumers get Environment and Appearance while privileged panes remain
@@ -748,5 +750,21 @@ export function Layout() {
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** The deployment's own footer line and link, when an administrator set one. */
+function BrandFooter() {
+  const { settings } = useBranding();
+  if (!settings.footerText && !settings.footerLinkUrl) return null;
+  return (
+    <footer className="brand-footer">
+      {settings.footerText ? <span>{settings.footerText}</span> : null}
+      {settings.footerLinkUrl ? (
+        <a href={settings.footerLinkUrl} target="_blank" rel="noreferrer noopener">
+          {settings.footerLinkLabel || settings.footerLinkUrl}
+        </a>
+      ) : null}
+    </footer>
   );
 }

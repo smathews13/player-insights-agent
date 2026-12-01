@@ -25,19 +25,25 @@ export interface StoredOrganizationProfile extends OrganizationProfile {
 }
 
 export async function readOrganizationProfiles(store: AdminStore): Promise<StoredOrganizationProfile[]> {
-  const result = await store.query(
-    `SELECT domain, name, monogram, updated_by, updated_at FROM ${ORGANIZATION_PROFILES_TABLE} ORDER BY domain ASC`
-  );
+  // Whole rows, so a database the logo migration has not reached yet still reads.
+  const result = await store.query(`SELECT * FROM ${ORGANIZATION_PROFILES_TABLE} ORDER BY domain ASC`);
   return result.rows.flatMap((row) => {
     const domain = organizationProfileDomain(columnText(row.domain));
     const name = organizationProfileName(columnText(row.name));
     const monogram = organizationProfileMonogram(columnText(row.monogram));
     if (!domain || !name || !monogram) return [];
+    const logoAt =
+      row.logo_updated_at instanceof Date
+        ? row.logo_updated_at.getTime()
+        : typeof row.logo_updated_at === 'string'
+          ? Date.parse(row.logo_updated_at)
+          : NaN;
     return [
       {
         domain,
         name,
         monogram,
+        ...(Number.isFinite(logoAt) && logoAt > 0 ? { logoVersion: logoAt } : {}),
         updatedBy: normalizeAdminEmail(columnText(row.updated_by)),
         updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : columnText(row.updated_at),
       },
@@ -89,7 +95,12 @@ export function currentOrganizationMappings(): OrganizationMapping[] {
 }
 
 export function setCachedOrganizationProfiles(profiles: readonly OrganizationProfile[]): void {
-  cached = profiles.map(({ domain, name, monogram }) => ({ domain, name, monogram }));
+  cached = profiles.map(({ domain, name, monogram, logoVersion }) => ({
+    domain,
+    name,
+    monogram,
+    ...(logoVersion ? { logoVersion } : {}),
+  }));
   loadedAt = Date.now();
 }
 

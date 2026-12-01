@@ -38,20 +38,20 @@ const PLAN: AnalysisPlan = {
   steps: [
     {
       id: 'source-1',
-      title: 'cdp_northwind_prod.gold_di.gtav_daily_summary (recommended)',
+      title: 'cdp_northwind_prod.gold_di.vlhv_daily_summary (recommended)',
       description: 'brand_firstpartyid — the governed default unit for counting users. Why: franchise tag northwind.',
       kind: 'data',
     },
     {
       id: 'source-2',
       title: 'cdp_share_prod.global_production.play_by_title',
-      description: 'gtao — per-customer flag for VLH Online play. Why: one row per customer across titles.',
+      description: 'vlho — per-customer flag for VLH Online play. Why: one row per customer across titles.',
       kind: 'data',
     },
   ],
   candidates: [
     {
-      table: 'cdp_northwind_prod.gold_di.gtav_daily_summary',
+      table: 'cdp_northwind_prod.gold_di.vlhv_daily_summary',
       field: 'brand_firstpartyid',
       definition: 'The governed default unit for counting users.',
       why: 'Franchise tag Northwind.',
@@ -59,7 +59,7 @@ const PLAN: AnalysisPlan = {
     },
     {
       table: 'cdp_share_prod.global_production.play_by_title',
-      field: 'gtao',
+      field: 'vlho',
       definition: 'Per-customer flag for VLH Online play.',
       why: 'One row per customer across titles.',
       recommended: false,
@@ -78,7 +78,7 @@ describe('clicking Revise request opens the plan as a source picker', () => {
     expect(opened().selectedStepId).toBe('source-1');
     expect(opened().note).toBe('');
     expect(recommendedSourceId(PLAN)).toBe('source-1');
-    expect(displaySourceTitle(PLAN.steps[0].title)).toBe('cdp_northwind_prod.gold_di.gtav_daily_summary');
+    expect(displaySourceTitle(PLAN.steps[0].title)).toBe('cdp_northwind_prod.gold_di.vlhv_daily_summary');
   });
 
   it('has nothing to send until the reader says something', () => {
@@ -97,7 +97,7 @@ describe('clicking Revise request opens the plan as a source picker', () => {
     expect(canSubmitRevision(PLAN, noted)).toBe(true);
     expect(sourceChanged(PLAN, picked)).toBe(true);
     expect(sourceChoiceNote(PLAN, picked)).toBe(
-      'Use cdp_share_prod.global_production.play_by_title.gtao instead of cdp_northwind_prod.gold_di.gtav_daily_summary.brand_firstpartyid.'
+      'Use cdp_share_prod.global_production.play_by_title.vlho instead of cdp_northwind_prod.gold_di.vlhv_daily_summary.brand_firstpartyid.'
     );
   });
 
@@ -106,14 +106,14 @@ describe('clicking Revise request opens the plan as a source picker', () => {
       ...PLAN,
       steps: [
         PLAN.steps[0],
-        { ...PLAN.steps[0], id: 'source-2', title: 'cdp_northwind_prod.gold_di.gtav_daily_summary' },
+        { ...PLAN.steps[0], id: 'source-2', title: 'cdp_northwind_prod.gold_di.vlhv_daily_summary' },
       ],
       candidates: [PLAN.candidates![0], { ...PLAN.candidates![0], field: 'platformid_accountid', recommended: false }],
     };
     const picked = planRevisionReducer(revisionFromPlan(sameTable), { type: 'select', id: 'source-2' }) as PlanRevision;
 
     expect(sourceChoiceNote(sameTable, picked)).toBe(
-      'Use cdp_northwind_prod.gold_di.gtav_daily_summary.platformid_accountid instead of cdp_northwind_prod.gold_di.gtav_daily_summary.brand_firstpartyid.'
+      'Use cdp_northwind_prod.gold_di.vlhv_daily_summary.platformid_accountid instead of cdp_northwind_prod.gold_di.vlhv_daily_summary.brand_firstpartyid.'
     );
   });
 
@@ -137,7 +137,7 @@ describe('sending a revision asks the revised question', () => {
   it('carries the note and the chosen source, not a pasted step list', () => {
     expect(request).toContain('Don’t query the churn table.');
     expect(request).toContain(
-      'Use cdp_share_prod.global_production.play_by_title.gtao instead of cdp_northwind_prod.gold_di.gtav_daily_summary.brand_firstpartyid.'
+      'Use cdp_share_prod.global_production.play_by_title.vlho instead of cdp_northwind_prod.gold_di.vlhv_daily_summary.brand_firstpartyid.'
     );
     expect(request).not.toContain('Use these steps instead:');
   });
@@ -259,7 +259,7 @@ describe('approving runs the selected source', () => {
     expect(invariantHolds(run)).toBe(true);
     expect(run.candidates?.[0].recommended).toBe(true);
     expect(run.candidates?.[1].recommended).toBe(false);
-    expect(run.steps[0].title).toBe('cdp_northwind_prod.gold_di.gtav_daily_summary (recommended)');
+    expect(run.steps[0].title).toBe('cdp_northwind_prod.gold_di.vlhv_daily_summary (recommended)');
     expect(run.steps[1].title).toBe('cdp_share_prod.global_production.play_by_title');
   });
 
@@ -268,7 +268,7 @@ describe('approving runs the selected source', () => {
     expect(invariantHolds(run)).toBe(true);
     expect(run.candidates?.[0].recommended).toBe(false);
     expect(run.candidates?.[1].recommended).toBe(true);
-    expect(run.steps[0].title).toBe('cdp_northwind_prod.gold_di.gtav_daily_summary');
+    expect(run.steps[0].title).toBe('cdp_northwind_prod.gold_di.vlhv_daily_summary');
     expect(run.steps[1].title).toBe('cdp_share_prod.global_production.play_by_title (recommended)');
     expect(run.id).toBe(PLAN.id);
     expect(run.question).toBe(PLAN.question);
@@ -279,7 +279,7 @@ describe('approving runs the selected source', () => {
       ...PLAN,
       steps: [
         PLAN.steps[0],
-        { ...PLAN.steps[0], id: 'source-2', title: 'cdp_northwind_prod.gold_di.gtav_daily_summary' },
+        { ...PLAN.steps[0], id: 'source-2', title: 'cdp_northwind_prod.gold_di.vlhv_daily_summary' },
       ],
       candidates: [PLAN.candidates![0], { ...PLAN.candidates![0], field: 'platformid_accountid', recommended: false }],
     };
@@ -314,7 +314,7 @@ describe('a settled plan marks the source that ran', () => {
   });
 
   it('marks the recommended table when that is the one that ran', () => {
-    expect(ranSourceStepId(PLAN, ['cdp_northwind_prod.gold_di.gtav_daily_summary'])).toBe('source-1');
+    expect(ranSourceStepId(PLAN, ['cdp_northwind_prod.gold_di.vlhv_daily_summary'])).toBe('source-1');
   });
 
   it('marks a joined candidate even when several candidates share one backend step', () => {
@@ -341,7 +341,7 @@ describe('a settled plan marks the source that ran', () => {
   it('will not guess when a join read two of the plan sources', () => {
     expect(
       ranSourceStepId(PLAN, [
-        'cdp_northwind_prod.gold_di.gtav_daily_summary',
+        'cdp_northwind_prod.gold_di.vlhv_daily_summary',
         'cdp_share_prod.global_production.play_by_title',
       ])
     ).toBe('');
@@ -352,11 +352,11 @@ describe('a settled plan marks the source that ran', () => {
       ...PLAN,
       steps: [
         PLAN.steps[0],
-        { ...PLAN.steps[0], id: 'source-2', title: 'cdp_northwind_prod.gold_di.gtav_daily_summary' },
+        { ...PLAN.steps[0], id: 'source-2', title: 'cdp_northwind_prod.gold_di.vlhv_daily_summary' },
       ],
       candidates: [PLAN.candidates![0], { ...PLAN.candidates![0], field: 'platformid_accountid', recommended: false }],
     };
-    expect(ranSourceStepId(sameTable, ['cdp_northwind_prod.gold_di.gtav_daily_summary'])).toBe('');
+    expect(ranSourceStepId(sameTable, ['cdp_northwind_prod.gold_di.vlhv_daily_summary'])).toBe('');
   });
 
   it('is placed from the answer only once the run has produced one', () => {

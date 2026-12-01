@@ -137,8 +137,8 @@ describe('User Monitoring response decoding', () => {
 
   it.each([
     ['person@example.com', 'databricks', 'Databricks', 'databricks'],
-    ['person@take2games.com', 'acme-interactive', 'Take-Two Interactive', 'acme'],
-    ['person@2k.com', 'domain:2k.com', '2k.com', 'monogram'],
+    ['person@acme-games.example', 'domain:acme-games.example', 'acme-games.example', 'monogram'],
+    ['person@contoso.example', 'domain:contoso.example', 'contoso.example', 'monogram'],
   ])('preserves the canonical fallback for %s', (email, id, name, logoKey) => {
     const value = payload();
     value.userMonitoring.users[0].email = email;

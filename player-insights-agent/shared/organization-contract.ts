@@ -1,4 +1,10 @@
-export type OrganizationLogoKey = 'databricks' | 'acme' | '2k' | 'northwind' | 'monogram' | 'fallback';
+export type OrganizationLogoKey = 'databricks' | 'monogram' | 'fallback';
+
+/** Where an administrator-uploaded organization logo is served; the version changes on every upload. */
+export function organizationLogoUrl(domain: string, version: number): string {
+  return `/api/organizations/logo/${encodeURIComponent(domain)}?v=${Math.trunc(version)}`;
+}
+const LOGO_URL = /^\/api\/organizations\/logo\/[a-z0-9.-]+\?v=\d{1,16}$/;
 
 export interface OrganizationMapping {
   id: string;
@@ -7,6 +13,8 @@ export interface OrganizationMapping {
   name: string;
   monogram: string;
   logoKey: OrganizationLogoKey;
+  /** An administrator-uploaded logo, which wins over `logoKey`. Same-origin only. */
+  logoUrl?: string;
   ariaLabel: string;
   fallback: 'building' | 'monogram';
 }
@@ -22,18 +30,12 @@ const ORGANIZATION_KEYS = new Set<keyof OrganizationMapping>([
   'name',
   'monogram',
   'logoKey',
+  'logoUrl',
   'ariaLabel',
   'fallback',
 ]);
 const LEGACY_ORGANIZATION_KEYS = new Set(['domain', 'name', 'monogram']);
-const ORGANIZATION_LOGO_KEYS = new Set<OrganizationLogoKey>([
-  'databricks',
-  'acme',
-  '2k',
-  'northwind',
-  'monogram',
-  'fallback',
-]);
+const ORGANIZATION_LOGO_KEYS = new Set<OrganizationLogoKey>(['databricks', 'monogram', 'fallback']);
 
 export function normalizedOrganizationDomain(value: unknown): string {
   if (typeof value !== 'string') return '';
@@ -50,6 +52,8 @@ export interface OrganizationProfile {
   domain: string;
   name: string;
   monogram: string;
+  /** When an administrator uploaded a logo for this domain (epoch ms), or absent when none. */
+  logoVersion?: number;
 }
 
 /** One organization as the Identity editor lists it. */
@@ -61,6 +65,7 @@ export interface OrganizationProfileRow {
   name: string;
   monogram: string;
   logoKey: OrganizationLogoKey;
+  logoUrl?: string;
   /** Where the organization comes from: shipped with the app, set by the deployment, or added by an admin. */
   source: 'built-in' | 'deployment' | 'admin';
   /** True while an admin edit is in force, so the row can be reset. */
@@ -151,7 +156,11 @@ function configuredOrganization(value: unknown): OrganizationMapping | null {
   const logoKey =
     typeof candidate.logoKey === 'string' && ORGANIZATION_LOGO_KEYS.has(candidate.logoKey as OrganizationLogoKey)
       ? (candidate.logoKey as OrganizationLogoKey)
-      : null;
+      : // A key an earlier release shipped keeps the configuration working, shown as its monogram.
+        typeof candidate.logoKey === 'string' && /^[a-z0-9-]{1,40}$/.test(candidate.logoKey)
+        ? 'monogram'
+        : null;
+  const logoUrl = typeof candidate.logoUrl === 'string' && LOGO_URL.test(candidate.logoUrl) ? candidate.logoUrl : '';
   if (
     !id ||
     suffixes.length === 0 ||
@@ -170,6 +179,7 @@ function configuredOrganization(value: unknown): OrganizationMapping | null {
     name,
     monogram,
     logoKey,
+    ...(logoUrl ? { logoUrl } : {}),
     ariaLabel: candidate.ariaLabel,
     fallback: candidate.fallback,
   };
@@ -208,13 +218,14 @@ export function sanitizeOrganizationFilterOptions(value: unknown): OrganizationF
  */
 export function organizationMappingsFromFilterOptions(value: unknown): OrganizationMapping[] {
   const mappings = sanitizeOrganizationFilterOptions(value).map(
-    ({ id, domain, domainSuffixes, name, monogram, logoKey, ariaLabel, fallback }) => ({
+    ({ id, domain, domainSuffixes, name, monogram, logoKey, logoUrl, ariaLabel, fallback }) => ({
       id,
       domain,
       domainSuffixes,
       name,
       monogram,
       logoKey,
+      ...(logoUrl ? { logoUrl } : {}),
       ariaLabel,
       fallback,
     })

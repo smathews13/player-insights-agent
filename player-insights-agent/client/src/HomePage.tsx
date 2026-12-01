@@ -213,6 +213,8 @@ import { FeedbackWriteQueue } from './feedback-write-queue';
 import { notifyFeedbackChanged } from './feedback-events';
 import { QuestionAttributionBubble } from './QuestionAttributionBubble';
 import { OrganizationUserBadge } from './OrganizationUserBadge';
+import { useBranding } from './branding';
+import { brandAppName, visibleExampleQuestions } from '../../shared/branding';
 
 const ConversationFilters = lazy(() =>
   import('./ConversationFilters').then(({ ConversationFilters: filters }) => ({ default: filters }))
@@ -436,6 +438,9 @@ export function HomePage() {
    */
   const signedInAddress = signedInOwner(identity.signedInAs);
   const [draft, setDraft] = useState('');
+  const branding = useBranding();
+  const brandName = brandAppName(branding.settings);
+  const exampleQuestions = visibleExampleQuestions(branding.settings);
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [olderMessages, setOlderMessages] = useState<{ hasMore: boolean; cursor: string | null }>({
     hasMore: false,
@@ -2790,9 +2795,20 @@ export function HomePage() {
                 <span className="ask-hero-chip-mark">
                   <PiaLoaderMark variant="panel" size={24} tone="light" className="ask-hero-passive-mark" />
                 </span>
-                Player Insights Agent
+                {brandName}
               </div>
-              <h2>What would you like to understand about your players?</h2>
+              <h2>{branding.settings.homeWelcome || 'What would you like to understand about your players?'}</h2>
+              {exampleQuestions.length > 0 ? (
+                <ul className="ask-hero-examples" aria-label="Example questions">
+                  {exampleQuestions.map((example) => (
+                    <li key={example}>
+                      <button type="button" className="ask-hero-example" onClick={() => setDraft(example)}>
+                        {example}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </div>
           )}
 
@@ -3204,9 +3220,9 @@ export function HomePage() {
               aria-busy={warehousePreparing || agentPreparing || stopping || parsing || undefined}
             >
               {warehousePreparing ? (
-                <PiaBusyButtonContent busy label="Ask Player Insights Agent" busyLabel="Starting warehouse" />
+                <PiaBusyButtonContent busy label={`Ask ${brandName}`} busyLabel="Starting warehouse" />
               ) : agentPreparing ? (
-                <PiaBusyButtonContent busy label="Ask Player Insights Agent" busyLabel="Waking the agent" />
+                <PiaBusyButtonContent busy label={`Ask ${brandName}`} busyLabel="Waking the agent" />
               ) : loading ? (
                 stopping ? (
                   <PiaBusyButtonContent busy label="Stop" busyLabel="Stopping" />
@@ -3214,9 +3230,9 @@ export function HomePage() {
                   'Stop'
                 )
               ) : parsing ? (
-                <PiaBusyButtonContent busy label="Ask Player Insights Agent" busyLabel="Reading files" />
+                <PiaBusyButtonContent busy label={`Ask ${brandName}`} busyLabel="Reading files" />
               ) : (
-                'Ask Player Insights Agent'
+                `Ask ${brandName}`
               )}
             </Button>
           </div>

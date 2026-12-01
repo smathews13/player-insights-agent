@@ -287,7 +287,7 @@ describe('identity, permissions, and API paths', () => {
 
   it('does not retry a 403 and redacts tokens and principal ids from diagnostics', async () => {
     const denial = Object.assign(
-      new Error('403 PERMISSION_DENIED authorization=secret 071769f1-5623-45b6-a172-c8b8060adff1 Bearer raw-token'),
+      new Error('403 PERMISSION_DENIED authorization=secret 00000000-0000-4000-8000-0000000a99a1 Bearer raw-token'),
       { status: 403 }
     );
     const getServingTags = vi.fn(() => Promise.reject(denial));

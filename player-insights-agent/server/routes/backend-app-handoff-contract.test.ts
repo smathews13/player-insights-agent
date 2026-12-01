@@ -87,14 +87,14 @@ describe('sanitized backend/app handoff fixtures', () => {
   const answerResponse = answerResponseFixture as ResponseFixture;
 
   it('pins the backend ownership and model re-log boundary', () => {
-    expect(handoffReadme).toContain('T2-Marketing-Technology/dbx-player-insights-agent');
+    expect(handoffReadme).toContain('<customer-org>/<backend-repo>');
     expect(handoffReadme).toContain('The `agent/` folder in the app repo is not the served backend.');
     expect(handoffReadme).toContain('A backend change is live only after a new model version is logged and served.');
     expect(handoffReadme).toContain("Do not run the\n> backend re-pin steps against this checkout's `agent/` folder");
     expect(handoffReadme).toContain(
-      '**Re-pin the backend side from a current checkout of\n   `T2-Marketing-Technology/dbx-player-insights-agent`'
+      '**Re-pin the backend side from a current checkout of\n   `<customer-org>/<backend-repo>`'
     );
-    expect(failureMap).toContain('Fixed in the backend by MIT-14735');
+    expect(failureMap).toContain('Fixed in the backend by TICKET-14735');
   });
 
   it('rebuilds the recorded plan and execute requests without dropping custom_inputs', () => {

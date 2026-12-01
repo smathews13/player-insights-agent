@@ -96,6 +96,7 @@ createApp({
       { setupSpIdentityRoutes },
       { setupAppGroupsRoutes },
       { setupOrganizationRoutes },
+      { setupBrandingRoutes },
       { setupMemoryRoutes },
       { setupSearchRoutes },
       { startSearchMaintenance },
@@ -135,6 +136,7 @@ createApp({
       import('./routes/sp-identity-routes'),
       import('./routes/app-groups-routes'),
       import('./routes/organization-routes'),
+      import('./routes/branding-routes'),
       import('./routes/memory-routes'),
       import('./routes/search-routes'),
       import('./lib/search-runtime'),
@@ -249,6 +251,7 @@ createApp({
     setupAppGroupsRoutes(appkit);
     // Under `/api/admin`, so the admin gate above already covers it.
     setupOrganizationRoutes(appkit);
+    setupBrandingRoutes(appkit);
     // After the insights routes for the same reason as the two above: the admin
     // guard is registered in there, and Express applies middleware to what is
     // added afterwards. Registered first, Monitoring would serve every person's

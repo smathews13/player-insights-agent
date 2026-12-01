@@ -1,12 +1,12 @@
 # Backend → app handoff contract
 
 > **App-copy maintenance note:** this file is mirrored into the app repository
-> from `T2-Marketing-Technology/dbx-player-insights-agent`. Do not run the
+> from `<customer-org>/<backend-repo>`. Do not run the
 > backend re-pin steps against this checkout's `agent/` folder; it is not the
-> served backend. Read backend contracts from a current T2 backend checkout or
+> served backend. Read backend contracts from a current AC backend checkout or
 > request a refreshed sanitized handoff from its owner.
 
-MIT-14733. Pinned to backend `07f6ad75` (endpoint `astrolabe` v31, 100% of traffic) and the app mirror `3bb6d87f`. Written 2026-09-22.
+TICKET-14733. Pinned to backend `07f6ad75` (endpoint `astrolabe` v31, 100% of traffic) and the app mirror `3bb6d87f`. Written 2026-09-22.
 
 Files in this folder:
 
@@ -186,7 +186,7 @@ The last event is exactly what the app's SSE parser received.
 
 This contract has two owners. Each owns one side and changes only that side.
 
-1. **Backend: T2, repo `T2-Marketing-Technology/dbx-player-insights-agent`.**
+1. **Backend: AC, repo `<customer-org>/<backend-repo>`.**
    Owns everything the `astrolabe` endpoint sends: the stream events, the seven
    payload types, every field, and `schema_version`.
    A backend change is live only after a new model version is logged and served.
@@ -203,7 +203,7 @@ This contract has two owners. Each owns one side and changes only that side.
    - The app team may keep a byte-for-byte copy, with their own status notes beside it.
 5. **Versions.**
    - The agreed strings for the core payloads are `pia.answer/1`, `pia.plan/1` and
-     `pia.clarification/1`. The backend starts sending them with MIT-14749. Until
+     `pia.clarification/1`. The backend starts sending them with TICKET-14749. Until
      then these payloads are unversioned, which the app accepts.
    - Reports use `pia.report/1`; dashboards use `pia.dashboard/1`.
    - A breaking shape change bumps the number.
@@ -224,7 +224,7 @@ This folder is a snapshot, pinned to two SHAs. Treat it as the starting point, n
    - Read the files at the new head with `git show frontend-ref/main:<path>`.
    - Update the SHA above and any line numbers that moved.
 3. **Re-pin the backend side from a current checkout of
-   `T2-Marketing-Technology/dbx-player-insights-agent`, never from this app
+   `<customer-org>/<backend-repo>`, never from this app
    repository's `agent/` folder.** Re-read `agent/contracts.py` there and check
    the key counts:
 

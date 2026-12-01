@@ -49,6 +49,7 @@ import { Button } from './ui';
 import { RefreshButton } from './RefreshControl';
 import type { Identity } from './app-types';
 import { PiaLockup } from './PiaMark';
+import { useBranding } from './branding';
 import { PiaBusyButtonContent } from './PiaLoader';
 import { OrganizationUserBadge } from './OrganizationUserBadge';
 import { DATABRICKS_LOGO, DATABRICKS_SYMBOL } from './brand-icons';
@@ -287,6 +288,7 @@ export function FirstOpenPanel({
               The old long app name that used to be set here renders nowhere in
               the app any more (§1). */}
         <PiaLockup as="h1" seat="hero" tone="light" id="first-open-title" className="fo-title" />
+        <BrandSignInText />
       </div>
 
       <section className="fo-box fo-identity" id="first-open-description">
@@ -532,4 +534,11 @@ export function useFirstOpen(identity: Identity, shellReady = true): FirstOpen {
  */
 export function FirstOpenGate({ identity }: { identity: Identity }) {
   return useFirstOpen(identity).gate;
+}
+
+/** The deployment's own sign-in words, under its name. Plain text; line breaks are kept. */
+function BrandSignInText() {
+  const { settings } = useBranding();
+  if (!settings.signInText) return null;
+  return <p className="fo-brand-text">{settings.signInText}</p>;
 }

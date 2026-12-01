@@ -380,6 +380,6 @@ describe('existing Git deployment user-spend recovery', () => {
     expect(billingReads).toBe(1);
     expect(store.appliedBy).toEqual(Array(TARGET - 30).fill(ADMIN));
     expect(store.lakebaseQueries.flatMap(({ params }) => params)).not.toContain('forwarded-user-token');
-    expect(JSON.stringify({ row, list, detail })).not.toContain('take2games.com');
+    expect(JSON.stringify({ row, list, detail })).not.toContain('acme-games.example');
   });
 });

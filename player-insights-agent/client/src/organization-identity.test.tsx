@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -11,7 +10,7 @@ import {
 } from '../../shared/organization-mapping';
 import { OrganizationAvatar } from './OrganizationAvatar';
 import { OrganizationUserBadge } from './OrganizationUserBadge';
-import { ORGANIZATION_LOGO_IMAGES, ORGANIZATION_LOGOS } from './organization-logos';
+import { ORGANIZATION_LOGOS } from './organization-logos';
 import {
   organizationSelectOptions,
   organizationSelectionSummary,
@@ -53,16 +52,13 @@ function rule(stylesheet: string, selector: string): string {
 }
 
 describe('organization identity assets', () => {
-  it('keeps the supplied Acme logo byte-for-byte', () => {
-    const logo = readFileSync(new URL('./assets/organization/publisher-logo.png', import.meta.url));
-    expect(createHash('sha256').update(logo).digest('hex')).toBe(
-      'd2bc69313706fa866e7edcfbf2692bbb5a5d70164de2180546494a100eee1c6f'
-    );
+  it('ships no customer artwork; a deployment uploads its own logos in Settings', () => {
+    expect(existsSync(new URL('./assets/organization', import.meta.url))).toBe(false);
+    expect(Object.keys(ORGANIZATION_LOGOS)).toEqual(['databricks']);
   });
 
   it('renders each canonical local mark with the manifest label and stable id', () => {
     for (const organization of ORGANIZATION_MANIFEST) {
-      if (organization.logoKey === 'acme') continue;
       const markup = renderToStaticMarkup(<OrganizationAvatar organization={organization} />);
       expect(markup).toContain(`data-organization-id="${organization.id}"`);
       expect(markup).toContain(`aria-label="${organization.ariaLabel}"`);
@@ -139,7 +135,7 @@ describe('organization identity assets', () => {
 describe('organization user badges', () => {
   it.each([
     ['<your-username>', 'databricks', '<your-username>'],
-    ['producer@take2games.com', 'acme-interactive', 'producer'],
+    ['producer@acme-games.example', 'domain:acme-games.example', 'producer'],
   ])('shows the canonical organization mark and user handle for %s', (email, organizationId, handle) => {
     const markup = renderToStaticMarkup(
       <MemoryRouter>
@@ -149,9 +145,9 @@ describe('organization user badges', () => {
     expect(markup).toContain(`data-organization-id="${organizationId}"`);
     expect(markup).toContain(`>${handle}<`);
     expect(markup).toMatch(
-      organizationId === 'acme-interactive'
-        ? /data-organization-mark="raw"[^>]*><img/
-        : /data-organization-mark="raw"[^>]*><svg/
+      organizationId === 'databricks'
+        ? /data-organization-mark="raw"[^>]*><svg/
+        : /data-organization-mark="raw"[^>]*><span/
     );
     expect(markup.indexOf('data-organization-mark="raw"')).toBeLessThan(markup.indexOf('identity-chip-name'));
     expect(markup.match(/data-organization-mark="raw"/g)).toHaveLength(1);
@@ -172,12 +168,12 @@ describe('organization user badges', () => {
   it('carries full user and organization detail in tooltip and accessible names', () => {
     const markup = renderToStaticMarkup(
       <MemoryRouter>
-        <OrganizationUserBadge identity="producer@take2games.com" canOpen />
+        <OrganizationUserBadge identity="producer@acme-games.example" canOpen />
       </MemoryRouter>
     );
-    expect(markup).toContain('title="producer@take2games.com · Take-Two Interactive"');
+    expect(markup).toContain('title="producer@acme-games.example · acme-games.example"');
     expect(markup).toContain(
-      'aria-label="Open user overview for User producer@take2games.com; organization Take-Two Interactive"'
+      'aria-label="Open user overview for User producer@acme-games.example; organization acme-games.example"'
     );
   });
 });
@@ -213,13 +209,16 @@ describe('User Monitoring organization multiselect', () => {
     expect(MONITORING_CSS).toMatch(/\.monitoring-users-filter-menu[^}]*scrollbar-gutter:\s*stable/s);
   });
 
-  it('uses the supplied unaltered Acme image', () => {
-    const organization = organizationForEmail('person@take2games.com');
+  it('draws an administrator-uploaded logo as an image, never as inline markup', () => {
+    const organization = {
+      ...organizationForEmail('person@acme.example'),
+      logoUrl: '/api/organizations/logo/acme.example?v=2',
+    };
     const markup = renderToStaticMarkup(<OrganizationAvatar organization={organization} />);
 
-    expect(markup).toContain(ORGANIZATION_LOGO_IMAGES['acme']);
+    expect(markup).toContain('src="/api/organizations/logo/acme.example?v=2"');
     expect(markup).toContain('roster-organization-logo-image');
-    expect(markup).toContain('roster-organization-mark--acme');
+    expect(markup).toContain('roster-organization-mark--image');
   });
 
   it('ORs selections within the filter and clears through All', () => {

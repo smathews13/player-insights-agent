@@ -11,7 +11,7 @@ import { ICON_FILES, INK, PLATE, TAB_ICON_SVG, iconPng, iconSvg } from './app-ic
  * The tab shows this app's mark, and it shows the mark the app draws elsewhere.
  *
  * Two separate claims, and the second is the one that needed a test. The tab
- * carried a plate reading "T2" for as long as the app had no identity of its
+ * carried a plate reading "AC" for as long as the app had no identity of its
  * own -- the partner's initials, on the one surface a reader sees before any of
  * ours has painted. Replacing the artwork fixes that once; what keeps it fixed
  * is that the committed PNGs are checked against what `astrolabe-mark.ts`
@@ -118,7 +118,7 @@ describe('the icon set is the one the app’s markup asks for', () => {
 describe('every icon is the Player Insights Agent D-pad on its plate, not a lettered tile', () => {
   it('puts the accent at the centre, where the mark’s blue is', async () => {
     // The discriminator against what was there before: the plate that read
-    // "T2" was navy and white and carried no colour at all, so a blue centre
+    // "AC" was navy and white and carried no colour at all, so a blue centre
     // cannot be produced by any arrangement of two characters.
     for (const [name, { size }] of Object.entries(ICON_FILES)) {
       const { raw } = await decode(await committed(name));

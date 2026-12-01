@@ -1,5 +1,6 @@
 import {
   normalizedOrganizationDomain,
+  organizationLogoUrl,
   sanitizeOrganizationMappings,
   type OrganizationFilterOption,
   type OrganizationMapping,
@@ -22,6 +23,7 @@ export {
   organizationProfileDomain,
   organizationProfileMonogram,
   organizationProfileName,
+  organizationLogoUrl,
 } from './organization-contract';
 
 /**
@@ -41,16 +43,6 @@ export const ORGANIZATION_MANIFEST: readonly OrganizationMapping[] = [
     monogram: 'DB',
     logoKey: 'databricks',
     ariaLabel: 'Organization: Databricks',
-    fallback: 'monogram',
-  },
-  {
-    id: 'acme-interactive',
-    domain: 'take2games.com',
-    domainSuffixes: ['take2games.com'],
-    name: 'Take-Two Interactive',
-    monogram: 'T2',
-    logoKey: 'acme',
-    ariaLabel: 'Organization: Take-Two Interactive',
     fallback: 'monogram',
   },
 ] as const;
@@ -104,8 +96,9 @@ export function applyOrganizationProfiles(
     const monogram = organizationProfileMonogram(profile.monogram);
     if (!domain || !name || !monogram) continue;
     const index = result.findIndex((entry) => entry.domainSuffixes.includes(domain));
+    const logo = profile.logoVersion ? { logoUrl: organizationLogoUrl(domain, profile.logoVersion) } : {};
     if (index >= 0) {
-      result[index] = { ...result[index], name, monogram, ariaLabel: `Organization: ${name}` };
+      result[index] = { ...result[index], name, monogram, ariaLabel: `Organization: ${name}`, ...logo };
     } else {
       result.push({
         id: `domain:${domain}`,
@@ -114,6 +107,7 @@ export function applyOrganizationProfiles(
         name,
         monogram,
         logoKey: 'monogram',
+        ...logo,
         ariaLabel: `Organization: ${name}`,
         fallback: 'monogram',
       });

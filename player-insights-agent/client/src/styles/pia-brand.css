@@ -167,3 +167,10 @@ html[data-theme='dark'] .pia-type--light .pia-accent {
     color: #2272b4;
   }
 }
+
+/* An uploaded app logo sits where the product mark would. */
+.pia-lockup__logo {
+  display: block;
+  width: auto;
+  object-fit: contain;
+}

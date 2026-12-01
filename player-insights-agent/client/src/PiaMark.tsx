@@ -1,4 +1,6 @@
 import type { CSSProperties } from 'react';
+import { brandShortName } from '../../shared/branding';
+import { useBranding } from './branding';
 
 import {
   PIA_LOCKUP_SEATS,
@@ -175,6 +177,30 @@ export function PiaAvatar({
   );
 }
 
+function LockupMark({
+  measurements,
+  tone,
+}: {
+  measurements: (typeof PIA_LOCKUP_SEATS)[PiaLockupSeat];
+  tone: PiaMarkTone;
+}) {
+  const { logoUrl } = useBranding();
+  if (logoUrl) {
+    return (
+      <img
+        className="pia-lockup__logo"
+        src={logoUrl}
+        alt=""
+        aria-hidden="true"
+        style={{ height: measurements.markHeight, maxWidth: measurements.mark * 4 }}
+      />
+    );
+  }
+  return (
+    <PiaAvatar size={measurements.mark} width={measurements.markWidth} height={measurements.markHeight} tone={tone} />
+  );
+}
+
 function wordmarkTone(tone: PiaMarkTone): string {
   return `pia-type--${tone}`;
 }
@@ -208,6 +234,26 @@ export function PiaTrackedCaption({
 }
 
 function LockupName({ name, tone }: { name: PiaLockupName; tone: PiaMarkTone }) {
+  const { settings } = useBranding();
+  if (settings.appName) {
+    // A deployment's own name is shown as typed, without the product's two-tone treatment.
+    const full = <span className={`pia-wordmark ${wordmarkTone(tone)}`}>{settings.appName}</span>;
+    const short = (
+      <span className={`pia-acronym ${wordmarkTone(tone)}`} aria-label={settings.appName}>
+        {brandShortName(settings)}
+      </span>
+    );
+    if (name === 'full') return full;
+    if (name === 'acronym') return short;
+    return (
+      <>
+        <span className={`pia-wordmark ${wordmarkTone(tone)} pia-lockup__full`}>{settings.appName}</span>
+        <span className={`pia-acronym ${wordmarkTone(tone)} pia-lockup__acronym`} aria-label={settings.appName}>
+          {brandShortName(settings)}
+        </span>
+      </>
+    );
+  }
   if (name === 'full') return <PiaWordmark tone={tone} />;
   if (name === 'acronym') return <PiaAcronym tone={tone} />;
   return (
@@ -245,7 +291,7 @@ export function PiaLockup({
       className={`pia-lockup pia-lockup--${seat} pia-lockup--${name} ${className ?? ''}`.trim()}
       style={style}
     >
-      <PiaAvatar size={measurements.mark} width={measurements.markWidth} height={measurements.markHeight} tone={tone} />
+      <LockupMark measurements={measurements} tone={tone} />
       <LockupName name={name} tone={tone} />
     </Tag>
   );

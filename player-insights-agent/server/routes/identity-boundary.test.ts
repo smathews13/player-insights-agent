@@ -363,7 +363,7 @@ describe('a deployed app with a forwarded identity', () => {
   });
 
   it('resolves a local-only proxy identity through one unique canonical roster row', async () => {
-    const app = await startApp(rosterStore(['customer.admin@take2games.com']).lakebase);
+    const app = await startApp(rosterStore(['customer.admin@acme-games.example']).lakebase);
     try {
       const response = await app.fetch('/api/identity', {
         headers: {
@@ -382,9 +382,9 @@ describe('a deployed app with a forwarded identity', () => {
       };
       expect(body).toMatchObject({
         signedInAs: 'customer.admin',
-        canonicalEmail: 'customer.admin@take2games.com',
+        canonicalEmail: 'customer.admin@acme-games.example',
         displayName: 'customer.admin',
-        organization: { id: 'acme-interactive' },
+        organization: { id: 'domain:acme-games.example' },
       });
       expect(body.identityRevision).toMatch(/^[a-f0-9]{24}$/);
     } finally {
@@ -393,7 +393,7 @@ describe('a deployed app with a forwarded identity', () => {
   });
 
   it('does not brand an ambiguous local-only identity from a token claim or guessed domain', async () => {
-    const app = await startApp(rosterStore(['shared.user@example.com', 'shared.user@take2games.com']).lakebase);
+    const app = await startApp(rosterStore(['shared.user@example.com', 'shared.user@acme-games.example']).lakebase);
     try {
       const tokenPayload = Buffer.from(JSON.stringify({ email: 'shared.user@example.com' })).toString('base64url');
       const response = await app.fetch('/api/identity', {

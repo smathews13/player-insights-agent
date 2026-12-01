@@ -32,6 +32,7 @@ import { APP_GROUPS_DDL, APP_GROUPS_TABLE } from './app-groups-store';
 import { PERSONA_HISTORY_DOWN, PERSONA_HISTORY_STATEMENTS } from './persona-history';
 import { deploymentVariablesDdl, deploymentVariablesDown } from './deployment-variables';
 import { MEMORY_DOWN, MEMORY_STATEMENTS } from './memory-store';
+import { BRANDING_DOWN, BRANDING_STATEMENTS } from './brand-assets';
 /**
  * The numbered schema versions, and the rules for adding one.
  *
@@ -1071,6 +1072,17 @@ export const LATER_MIGRATIONS: readonly Migration[] = [
      */
     statements: MEMORY_STATEMENTS,
     down: MEMORY_DOWN,
+  },
+  {
+    version: 48,
+    name: 'branding',
+    /**
+     * The deployment's own app name, logo and wording, and an uploaded logo per
+     * organization, so a customer's branding lives in its store and survives a
+     * Deploy from Git.
+     */
+    statements: BRANDING_STATEMENTS,
+    down: BRANDING_DOWN,
   },
 ];
 

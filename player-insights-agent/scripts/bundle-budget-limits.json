@@ -4,12 +4,12 @@
     "compressed": 717000
   },
   "initialCss": {
-    "raw": 296400,
+    "raw": 298000,
     "compressed": 48500
   },
   "homeEntry": {
-    "raw": 566000,
-    "compressed": 179000
+    "raw": 572000,
+    "compressed": 181000
   },
   "appkitJs": {
     "raw": 1690000,

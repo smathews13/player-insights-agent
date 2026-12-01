@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { ACCESS_GATE_ENABLED } from '../../shared/access-gate';
 import { AccessGate, gateIdentityFromResponse, requiresAccessDecision, type GateIdentity } from './AccessGate';
 import { PiaLoader } from './PiaLoader';
+import { loadBranding, rememberedAppName } from './branding';
 import { useFirstOpen, type FirstOpenStage } from './FirstOpenGate';
 import {
   bootstrapAppSession,
@@ -124,7 +125,7 @@ export function StartupLoadingSurface({ phase }: { phase: StartupPhase }) {
         {label}
       </p>
       <div className="startup-loader">
-        <strong>Player Insights Agent</strong>
+        <strong>{rememberedAppName()}</strong>
         <PiaLoader variant="panel" tone="dark" label={label} announce={false} />
       </div>
     </main>
@@ -244,6 +245,8 @@ export function StartupBoundary({ children }: { children: ReactNode }) {
       setIdentityResolved(true);
     }, IDENTITY_DEADLINE_MS);
 
+    // Branding loads beside identity, so the sign-in card and the first frame carry it.
+    void loadBranding();
     void identityRequest().then(
       (response) => {
         if (!active) return;

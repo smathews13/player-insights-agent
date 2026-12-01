@@ -583,7 +583,7 @@ export const LiveAnswerSchema = z.looseObject({
   // so a later "plot the results" follow-up, whose own turn queries nothing, can
   // still render a real chart. Defaulted so an older endpoint that omits the key
   // is not dropped to a representative answer. See buildAskServingBody and
-  // priorEvidenceFromHistory; contract owned by the serving backend (MIT-14658).
+  // priorEvidenceFromHistory; contract owned by the serving backend (TICKET-14658).
   chart_evidence: z.array(z.string()).default([]),
   // What each tool call read this turn (query text, rows), stored so a later turn can
   // carry the conversation's evidence as `custom_inputs.prior_turns`. Defaulted, never
@@ -3380,7 +3380,7 @@ interface AskServingInputs {
    * to chart. Omitted when the last answer carried none. The backend reads it
    * only when this turn's own query came back empty and a chart was asked for,
    * and silently ignores a malformed or oversized value, so there is nothing to
-   * validate here. See priorEvidenceFromHistory (MIT-14658).
+   * validate here. See priorEvidenceFromHistory (TICKET-14658).
    */
   priorEvidence?: string[];
   /** Files that were shortened or left out to fit the conversation's limit. */

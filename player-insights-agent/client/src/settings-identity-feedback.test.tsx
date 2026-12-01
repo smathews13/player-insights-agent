@@ -165,7 +165,7 @@ describe('the demo workspace Identity feedback', () => {
       appAccessPrincipals: [
         {
           kind: 'service_principal',
-          name: '071769f1-5623-45b6-a172-c8b8060adff1',
+          name: '00000000-0000-4000-8000-0000000a99a1',
           displayName: 'app-2s4y82 player-insights-agent',
           permission: 'CAN_MANAGE',
           inherited: false,
@@ -211,7 +211,7 @@ describe('the demo workspace Identity feedback', () => {
       appAccessPrincipals: [
         {
           kind: 'service_principal',
-          name: '071769f1-5623-45b6-a172-c8b8060adff1',
+          name: '00000000-0000-4000-8000-0000000a99a1',
           displayName: 'app-2s4y82 player-insights-agent',
           permission: 'CAN_MANAGE',
           inherited: true,

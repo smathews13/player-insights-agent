@@ -91,7 +91,7 @@ function effectiveScopes(target: string): string[] {
  * Read as text for the same reason as the target blocks: a DAB complex variable
  * is target-layered and a YAML parse of one file resolves nothing. A target
  * override REPLACES this default rather than merging with it (see
- * bundle/scope-contract.py), so this list is exactly the customer/T2 request.
+ * bundle/scope-contract.py), so this list is exactly the customer/AC request.
  */
 function defaultScopes(): string[] {
   const bundle = readFileSync(BUNDLE, 'utf8');
@@ -312,7 +312,7 @@ describe('the scopes the bundle declares against the scopes the probes call with
  * the default itself -- a target that declares no block of its own gets exactly
  * this list.
  */
-describe('the shared default every customer / T2 deployment inherits', () => {
+describe('the shared default every customer / AC deployment inherits', () => {
   it.skipIf(ACCESS_GUIDE === null)('keeps the access guide aligned with required and optional scope sources', () => {
     expect(guideTextBlock('Required Ask OAuth scopes (enforced)')).toEqual(
       defaultScopes().filter((scope) => !isOptionalUserApiScope(scope))

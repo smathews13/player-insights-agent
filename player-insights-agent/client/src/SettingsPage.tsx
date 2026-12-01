@@ -46,6 +46,7 @@ import {
 } from './settings-sections';
 import { UserRoleEditor } from './UserRoleEditor';
 import { OrganizationProfileEditor } from './OrganizationProfileEditor';
+import { BrandingEditor } from './BrandingEditor';
 import { AppGroupEditor } from './AppGroupEditor';
 import { Button, Switch } from './ui';
 import { Dialog } from './Dialog';
@@ -400,6 +401,7 @@ export function SettingsPage({
                 onValidityChange={setPaneValid}
               />
             ) : null}
+            {active === 'appearance' && adminView ? <BrandingEditor /> : null}
             {active === 'environment' ? (
               <EnvironmentPanel
                 showAccessGuide={showsAdminSurfaces(role.state)}

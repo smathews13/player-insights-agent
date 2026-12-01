@@ -244,14 +244,14 @@ describe('the plan card marks every source as a warehouse read', () => {
     steps: [
       {
         id: 'source-1',
-        title: 'cdp_northwind_prod.gold_di.gtav_daily_summary (recommended)',
+        title: 'cdp_northwind_prod.gold_di.vlhv_daily_summary (recommended)',
         description: 'brand_firstpartyid — the governed default unit for counting users.',
         kind: 'data',
       },
       {
         id: 'source-2',
         title: 'cdp_share_prod.global_production.play_by_title',
-        description: 'gtao — per-customer flag for VLH Online play.',
+        description: 'vlho — per-customer flag for VLH Online play.',
         kind: 'data',
       },
       {
@@ -263,7 +263,7 @@ describe('the plan card marks every source as a warehouse read', () => {
     ],
     candidates: [
       {
-        table: 'cdp_northwind_prod.gold_di.gtav_daily_summary',
+        table: 'cdp_northwind_prod.gold_di.vlhv_daily_summary',
         field: 'brand_firstpartyid',
         definition: 'The governed default unit for counting users.',
         why: 'Franchise tag Northwind.',
@@ -271,7 +271,7 @@ describe('the plan card marks every source as a warehouse read', () => {
       },
       {
         table: 'cdp_share_prod.global_production.play_by_title',
-        field: 'gtao',
+        field: 'vlho',
         definition: 'Per-customer flag for VLH Online play.',
         why: 'One row per customer across titles.',
         recommended: false,

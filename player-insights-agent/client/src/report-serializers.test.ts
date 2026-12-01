@@ -18,7 +18,7 @@ const wire = {
     {
       heading: 'WWE',
       figures: [
-        { label: '% played another T2 franchise', value: '62%' },
+        { label: '% played another AC franchise', value: '62%' },
         { label: '% played a Northwind franchise', value: '48%' },
         { label: '% played a Contoso franchise', value: '71%' },
       ],
@@ -28,13 +28,13 @@ const wire = {
       heading: 'Overlap by franchise',
       table: {
         title: 'Cross-play by franchise',
-        columns: ['Franchise', '% other T2', '% Northwind', '% other Contoso'],
+        columns: ['Franchise', '% other AC', '% Northwind', '% other Contoso'],
         align: ['left', 'right', 'right', 'right'],
         rows: [
           ['WWE', '62%', '48%', '71%'],
           ['Hoops', '70%', '55%', '64%'],
         ],
-        sources: ['cdp_share_prod.acme_xlabel_prod.t2_master_table'],
+        sources: ['cdp_share_prod.acme_xlabel_prod.xlabel_master_table'],
       },
       charts: [
         {
@@ -47,7 +47,7 @@ const wire = {
     },
     { heading: 'Empty section that should be dropped' },
   ],
-  sources: [{ name: 'cdp_share_prod.acme_xlabel_prod.t2_master_table', freshness: '2026-09-14' }],
+  sources: [{ name: 'cdp_share_prod.acme_xlabel_prod.xlabel_master_table', freshness: '2026-09-14' }],
   caveats: ['Overlap counts a player once per franchise pair.'],
   generatedAt: '2026-09-16',
 };
@@ -62,7 +62,7 @@ describe('report contract normalisation', () => {
     // The heading-only third section carried nothing and was dropped.
     expect(report.sections).toHaveLength(2);
     expect(report.sections[0].figures).toHaveLength(3);
-    expect(report.sections[1].table?.columns).toEqual(['Franchise', '% other T2', '% Northwind', '% other Contoso']);
+    expect(report.sections[1].table?.columns).toEqual(['Franchise', '% other AC', '% Northwind', '% other Contoso']);
   });
 
   it('refuses a payload with no title or no section', () => {
@@ -97,7 +97,7 @@ describe('report HTML export', () => {
     expect(html).toContain('class="kpi"');
     expect(html).toContain('62%');
     expect(html).toContain('<table>');
-    expect(html).toContain('Sources: cdp_share_prod.acme_xlabel_prod.t2_master_table');
+    expect(html).toContain('Sources: cdp_share_prod.acme_xlabel_prod.xlabel_master_table');
   });
 
   it('honours the presentation theme from the report and draws the chart image', () => {
@@ -116,7 +116,7 @@ describe('report Markdown and JSON export', () => {
     expect(markdown).toContain('# Major Contoso franchises: cross-play overlap');
     expect(markdown).toContain('## WWE');
     expect(markdown).toContain('- **% played a Contoso franchise:** 71%');
-    expect(markdown).toContain('| Franchise | % other T2 | % Northwind | % other Contoso |');
+    expect(markdown).toContain('| Franchise | % other AC | % Northwind | % other Contoso |');
     expect(markdown).toContain('| WWE | 62% | 48% | 71% |');
     expect(markdown).toContain('![Cross-play overlap](data:image/png;base64,ZZ==)');
   });

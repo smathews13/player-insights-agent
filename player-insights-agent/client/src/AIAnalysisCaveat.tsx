@@ -1,4 +1,5 @@
 import { PiaAvatar } from './PiaMark';
+import { useBrandNames } from './branding';
 
 /** The one reader-facing caveat used wherever Player Insights Agent presents AI analysis. */
 export const AI_ANALYSIS_CAVEAT = 'Player Insights Agent analysis. AI can make mistakes.';
@@ -11,10 +12,11 @@ export const AI_ANALYSIS_CAVEAT = 'Player Insights Agent analysis. AI can make m
  * shared copy, once.
  */
 export function AIAnalysisCaveat({ className = '', showMark = true }: { className?: string; showMark?: boolean }) {
+  const { appName } = useBrandNames();
   return (
     <p className={className} data-ai-analysis-caveat="">
       {showMark ? <PiaAvatar size={14} /> : null}
-      <span>{AI_ANALYSIS_CAVEAT}</span>
+      <span>{`${appName} analysis. AI can make mistakes.`}</span>
     </p>
   );
 }

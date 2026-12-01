@@ -5,7 +5,7 @@
  *
  * Always listed in the login gate and Identity card as Optional so a reader can
  * see the capability without treating a shortfall as a hard gate. As of
- * 2026-08-18 they are in the SHARED DEFAULT, so a customer/T2 deploy requests
+ * 2026-08-18 they are in the SHARED DEFAULT, so a customer/AC deploy requests
  * them too (not just example); "optional" here means the login gate does not fail
  * when the workspace cannot issue one, NOT that the deploy declines to ask. A
  * deployment may still drop them from its own override, and the gate stays

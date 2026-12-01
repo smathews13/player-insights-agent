@@ -649,8 +649,8 @@ describe('what the flag deliberately does not widen', () => {
 describe('what the app says about itself at boot', () => {
   it('includes only sanitized organization mappings on /api/identity', async () => {
     process.env.PLAYER_INSIGHTS_ORGANIZATIONS = JSON.stringify([
-      { domain: 'TAKE2GAMES.COM', name: 'Acme', monogram: 'T2' },
-      { domain: 'take2.example', name: 'Take-Two Interactive', monogram: 'T2' },
+      { domain: 'acme-games.example', name: 'Acme', monogram: 'AC' },
+      { domain: 'take2.example', name: 'Acme Interactive', monogram: 'AC' },
     ]);
     const app = await startApp(recordingStore().lakebase);
 
@@ -659,7 +659,7 @@ describe('what the app says about itself at boot', () => {
       const payload = (await response.json()) as Record<string, unknown>;
       expect(payload.organizations).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ id: 'acme-interactive', domain: 'take2games.com', logoKey: 'acme' }),
+          expect.objectContaining({ id: 'domain:acme-games.example', domain: 'acme-games.example', logoKey: 'monogram' }),
           expect.objectContaining({ id: 'domain:take2.example', domain: 'take2.example', logoKey: 'monogram' }),
         ])
       );
@@ -671,12 +671,8 @@ describe('what the app says about itself at boot', () => {
       const malformed = (await (await app.fetch('/api/identity', { headers: asAlice })).json()) as {
         organizations: unknown[];
       };
-      expect(malformed.organizations).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ id: 'databricks' }),
-          expect.objectContaining({ id: 'acme-interactive' }),
-        ])
-      );
+      // A malformed configuration is dropped whole; the built-in entries remain.
+      expect(malformed.organizations).toEqual([expect.objectContaining({ id: 'databricks' })]);
       expect(JSON.stringify(malformed)).not.toContain('must-not-cross-the-wire');
     } finally {
       await app.close();

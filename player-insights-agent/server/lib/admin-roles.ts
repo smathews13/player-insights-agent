@@ -708,6 +708,12 @@ export type AdminAction =
   /** An admin renamed an organization, or reset it to its built-in label. */
   | 'organization-profile-saved'
   | 'organization-profile-reset'
+  /** An admin changed the app's name, wording or logo, or an organization's logo. */
+  | 'branding-saved'
+  | 'branding-logo-saved'
+  | 'branding-logo-removed'
+  | 'organization-logo-saved'
+  | 'organization-logo-removed'
   /** An admin atomically staged a validated Gateway mode + model pair. */
   | 'ai-gateway-selection-staged'
   /** An admin asked the app identity to backfill the canonical Player Insights Agent tag. */

@@ -6,7 +6,7 @@ import type { Report } from '../../shared/report-contract';
 const REPORT: Report = {
   schema_version: 'pia.report/1',
   title: 'Contoso Franchise Cross-Play Analysis',
-  subtitle: 'Share of players who have also played another T2 / Northwind / Contoso franchise',
+  subtitle: 'Share of players who have also played another AC / Northwind / Contoso franchise',
   summary: 'Across the 7 major Contoso franchises analysed, **200M unique players** have been identified.',
   sections: [
     {
@@ -14,7 +14,7 @@ const REPORT: Report = {
       body: 'Each row shows the total known player base for that franchise.',
       figures: [{ label: 'Combined Contoso Franchise Players', value: '200M', caption: 'Unique players' }],
       table: {
-        columns: ['Franchise', 'Total Players', '% Played Another T2 Title'],
+        columns: ['Franchise', 'Total Players', '% Played Another AC Title'],
         rows: [
           ['Hoops', '122.5M', '63%'],
           ['WWE Contoso', '26.0M', '88%'],
@@ -32,7 +32,7 @@ describe('ReportCard', () => {
     const markup = renderToStaticMarkup(<ReportCard report={REPORT} />);
 
     expect(markup).toContain('Contoso Franchise Cross-Play Analysis');
-    expect(markup).toContain('Share of players who have also played another T2 / Northwind / Contoso franchise');
+    expect(markup).toContain('Share of players who have also played another AC / Northwind / Contoso franchise');
     expect(markup).toContain('Cross-Franchise Overlap by Contoso Franchise');
     expect(markup).toContain('Hoops');
     expect(markup).toContain('122.5M');

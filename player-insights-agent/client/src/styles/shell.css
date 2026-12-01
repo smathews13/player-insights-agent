@@ -861,3 +861,19 @@ nav a {
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+/* A deployment's own footer line, set in Branding. */
+.brand-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 16px 12px;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+
+.brand-footer a {
+  color: inherit;
+  text-decoration: underline;
+}

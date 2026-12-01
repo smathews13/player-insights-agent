@@ -388,3 +388,29 @@ html:not([data-theme='dark']) .ask-hero h2 {
 .answer-takeaway {
   cursor: text;
 }
+
+/* Example questions appear only when an administrator set them in Branding. */
+.ask-hero-examples {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-hero-example {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.ask-hero-example:hover,
+.ask-hero-example:focus-visible {
+  border-color: var(--primary);
+}

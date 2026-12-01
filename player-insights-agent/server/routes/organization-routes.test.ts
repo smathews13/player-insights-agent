@@ -96,17 +96,13 @@ describe('organization profile routes', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('lists built-in organizations with their logo and no edit', async () => {
+  it('ships Databricks as the only built-in organization; a customer adds its own', async () => {
     const call = mount(memoryStore());
     const { status, body } = await call('GET', '/api/admin/organizations');
     expect(status).toBe(200);
-    const take = body.organizations?.find((row) => row.domain === 'take2games.com');
-    expect(take).toMatchObject({
-      source: 'built-in',
-      customized: false,
-      logoKey: 'acme',
-      name: 'Take-Two Interactive',
-    });
+    expect(body.organizations?.map((row) => [row.domain, row.source, row.logoKey])).toEqual([
+      ['databricks.com', 'built-in', 'databricks'],
+    ]);
   });
 
   it('renames a built-in organization by domain, keeps its logo, and resets it', async () => {

@@ -19,6 +19,7 @@ import { RoleBadgePill } from './RoleBadge';
 import type { RoleState } from './role';
 import { Popover, PopoverContent, PopoverTrigger } from './ui';
 import { canonicalIdentityEmail, identityDisplayName } from './user-identity';
+import { useBrandNames } from './branding';
 
 type FeedbackItem = HTMLAnchorElement;
 const SIGN_OUT_END_WAIT_MS = 1_500;
@@ -160,6 +161,7 @@ export function AccountMenuPanel({
 }) {
   const canonicalEmail = canonicalIdentityEmail(identity);
   const name = identityDisplayName(identity);
+  const { appName } = useBrandNames();
   const organization = identity.organization ?? organizationForEmail(canonicalEmail, identity.organizations ?? []);
   const feedbackMenuId = useId();
   const feedbackTriggerRef = useRef<HTMLButtonElement>(null);
@@ -346,7 +348,7 @@ export function AccountMenuPanel({
           }}
         >
           <LogOut aria-hidden="true" />
-          <span className="account-menu-signout-label">Sign out of Player Insights Agent</span>
+          <span className="account-menu-signout-label">Sign out of {appName}</span>
         </button>
       </div>
     </div>

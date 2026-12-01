@@ -55,6 +55,7 @@ export function organizationProfileRows(
       name: entry.name,
       monogram: entry.monogram,
       logoKey: entry.logoKey,
+      ...(entry.logoUrl ? { logoUrl: entry.logoUrl } : {}),
       source: !original ? 'admin' : builtInIds.has(entry.id) ? 'built-in' : 'deployment',
       customized: matching.length > 0,
       defaultName: original?.name ?? entry.name,

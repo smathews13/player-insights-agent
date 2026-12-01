@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Building2, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { Building2, ImageUp, ImageOff, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { Button, Input } from './ui';
 import { PiaBusyButtonContent, PiaLoader } from './PiaLoader';
 import { OrganizationAvatar } from './OrganizationAvatar';
@@ -11,6 +11,8 @@ import {
 } from './organization-profiles-api';
 import { organizationDraftProblem, organizationFromRow } from './organization-profile-draft';
 import { organizationProfileDomain } from '../../shared/organization-mapping';
+import { removeOrganizationLogo, uploadOrganizationLogo } from './branding';
+import { BRAND_IMAGE_ACCEPT, brandImageProblem } from './brand-image';
 import type { OrganizationProfileRow } from '../../shared/organization-mapping';
 
 export function OrganizationRow({
@@ -19,18 +21,24 @@ export function OrganizationRow({
   canManage,
   onSave,
   onReset,
+  onLogo,
 }: {
   row: OrganizationProfileRow;
   busy: boolean;
   canManage: boolean;
   onSave: (row: OrganizationProfileRow, name: string, monogram: string) => void;
   onReset: (row: OrganizationProfileRow) => void;
+  /** A chosen logo file, or null to remove the uploaded one. */
+  onLogo?: (row: OrganizationProfileRow, file: File | null) => void;
 }) {
+  const logoInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(row.name);
   const [monogram, setMonogram] = useState(row.monogram);
   const problem = organizationDraftProblem({ name, monogram });
   const changed = name.trim() !== row.name || monogram.trim().toLocaleUpperCase() !== row.monogram;
-  const hasLogo = row.logoKey !== 'monogram';
+  const hasLogo = row.logoKey !== 'monogram' || Boolean(row.logoUrl);
+  // A logo is stored on the admin's own entry for the domain, so it needs a saved name first.
+  const canUploadLogo = canManage && row.customized && Boolean(onLogo);
   const resettable = row.customized;
   const resetLabel = row.source === 'admin' ? 'Remove' : 'Reset';
 
@@ -89,6 +97,43 @@ export function OrganizationRow({
           >
             <Save className="roster-action-icon" aria-hidden="true" /> Save
           </Button>
+          {canUploadLogo ? (
+            <>
+              <input
+                ref={logoInput}
+                type="file"
+                accept={BRAND_IMAGE_ACCEPT}
+                hidden
+                onChange={(event) => {
+                  const chosen = event.target.files?.[0];
+                  event.target.value = '';
+                  if (chosen) onLogo?.(row, chosen);
+                }}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                aria-label={`${row.logoUrl ? 'Replace' : 'Upload'} the logo for ${row.domain}`}
+                onClick={() => logoInput.current?.click()}
+              >
+                <ImageUp className="roster-action-icon" aria-hidden="true" /> Logo
+              </Button>
+              {row.logoUrl ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  aria-label={`Remove the logo for ${row.domain}`}
+                  onClick={() => onLogo?.(row, null)}
+                >
+                  <ImageOff className="roster-action-icon" aria-hidden="true" />
+                </Button>
+              ) : null}
+            </>
+          ) : null}
           {resettable ? (
             <Button
               type="button"
@@ -217,7 +262,7 @@ export function OrganizationProfileEditor({ canManage = false }: { canManage?: b
             <tbody>
               {rows.map((row) => (
                 <OrganizationRow
-                  key={`${row.domain}|${row.name}|${row.monogram}`}
+                  key={`${row.domain}|${row.name}|${row.monogram}|${row.logoUrl ?? ''}`}
                   row={row}
                   busy={busy}
                   canManage={canManage}
@@ -240,6 +285,21 @@ export function OrganizationProfileEditor({ canManage = false }: { canManage?: b
                         : `@${target.domain} is back to ${target.defaultName}.`
                     )
                   }
+                  onLogo={(target, chosen) => {
+                    const problem = chosen ? brandImageProblem(chosen) : '';
+                    if (problem) {
+                      setOutcome(problem);
+                      return;
+                    }
+                    void run(
+                      async () => {
+                        if (chosen) await uploadOrganizationLogo(target.domain, chosen);
+                        else await removeOrganizationLogo(target.domain);
+                        return loadOrganizationProfiles();
+                      },
+                      chosen ? `Saved the logo for @${target.domain}.` : `Removed the logo for @${target.domain}.`
+                    );
+                  }}
                 />
               ))}
               {canManage ? (

@@ -319,13 +319,13 @@ describe('extractReport', () => {
         report: {
           schema_version: 'pia.report/1',
           title: 'Contoso Franchise Cross-Play Analysis',
-          subtitle: 'Share of players who have also played another T2 / Northwind / Contoso franchise',
+          subtitle: 'Share of players who have also played another AC / Northwind / Contoso franchise',
           summary: 'Across the 7 major Contoso franchises analysed, 200M unique players have been identified.',
           sections: [
             {
               heading: 'Cross-Franchise Overlap by Contoso Franchise',
               table: {
-                columns: ['Franchise', 'Total Players', '% Played Another T2 Title'],
+                columns: ['Franchise', 'Total Players', '% Played Another AC Title'],
                 rows: [['Hoops', '122.5M', '63%']],
               },
             },
@@ -4455,7 +4455,7 @@ describe('a report answer is served, not degraded', () => {
               {
                 heading: 'Cross-Franchise Overlap by Contoso Franchise',
                 table: {
-                  columns: ['Franchise', 'Total Players', '% Played Another T2 Title'],
+                  columns: ['Franchise', 'Total Players', '% Played Another AC Title'],
                   rows: [['Hoops', '122.5M', '63%']],
                 },
               },

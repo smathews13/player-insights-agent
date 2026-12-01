@@ -337,7 +337,7 @@ describe('timeout boundary', () => {
       expect(document).toMatch(/upstream(?: workspace or identity-provider| workspace\/IdP)? session/i);
       expect(document).toMatch(/authenticate (?:the user|you) again|authenticate the person again/i);
     }
-    expect(accountMenu).toContain('Sign out of Player Insights Agent');
+    expect(accountMenu).toContain('Sign out of {appName}');
     expect(accountMenu).not.toContain('App and workspace sessions are separate.');
     expect(accountMenu).not.toContain('What sign-out does');
     expect(accountMenu).not.toMatch(/Federated logout is not\s+supported/);

@@ -4,7 +4,7 @@
  *     npx tsx scripts/app-icons.mts            # rewrite client/public
  *     npx tsx scripts/app-icons.mts --out /tmp # somewhere else, to compare
  *
- * The tab used to show a dark plate with "T2" on it, which was the partner's
+ * The tab used to show a dark plate with "AC" on it, which was the partner's
  * initials standing in for an app that had no identity of its own. It has one:
  * the header, the login gate, the loaders and the agent chips all draw the
  * d-pad, and the tab was the last surface still naming the customer instead.

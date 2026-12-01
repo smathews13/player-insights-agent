@@ -28,13 +28,15 @@ describe('organization profile cache', () => {
     ]);
     setCachedOrganizationProfiles([
       { domain: 'studio.example', name: 'Edited Studio', monogram: 'ES' },
-      { domain: 'take2games.com', name: 'Take-Two Interactive Software', monogram: 'T2' },
+      { domain: 'acme.example', name: 'Acme Interactive', monogram: 'AI', logoVersion: 1700000000000 },
     ]);
     const mappings = currentOrganizationMappings();
     expect(mappings.find((entry) => entry.domain === 'studio.example')).toMatchObject({ name: 'Edited Studio' });
-    expect(mappings.find((entry) => entry.id === 'acme-interactive')).toMatchObject({
-      name: 'Take-Two Interactive Software',
-      logoKey: 'acme',
+    expect(mappings.find((entry) => entry.domain === 'acme.example')).toMatchObject({
+      id: 'domain:acme.example',
+      name: 'Acme Interactive',
+      logoKey: 'monogram',
+      logoUrl: '/api/organizations/logo/acme.example?v=1700000000000',
     });
   });
 

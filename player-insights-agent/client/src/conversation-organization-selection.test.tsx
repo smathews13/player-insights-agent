@@ -14,8 +14,8 @@ import {
 import type { Conversation } from './app-types';
 
 const conversations: Conversation[] = [
-  { id: 't2', title: 'A', updated_at: '2026-09-01T10:00:00Z', user_email: 'producer@take2games.com' },
-  { id: '2k', title: 'B', updated_at: '2026-09-01T09:00:00Z', user_email: 'artist@2k.com' },
+  { id: 't2', title: 'A', updated_at: '2026-09-01T10:00:00Z', user_email: 'producer@acme-games.example' },
+  { id: '2k', title: 'B', updated_at: '2026-09-01T09:00:00Z', user_email: 'artist@contoso.example' },
   { id: 'db', title: 'C', updated_at: '2026-09-01T08:00:00Z', user_email: 'sam@example.com' },
 ];
 
@@ -31,34 +31,40 @@ describe('conversation organization filter', () => {
       />
     );
     expect(markup).toContain('>All organizations<');
-    expect(organizations.map((organization) => organization.name)).toEqual([
-      '2k.com',
-      'Databricks',
-      'Take-Two Interactive',
-    ]);
+    expect(organizations.map((organization) => organization.name)).toEqual(['contoso.example', 'Databricks', 'acme-games.example']);
     expect(markup).not.toContain('All personas');
   });
 
   it('filters by the canonical organization derived from the conversation owner', () => {
-    expect(conversationMatchesOrganizations(conversations[0], ['acme-interactive'])).toBe(true);
-    expect(conversationMatchesOrganizations(conversations[1], ['acme-interactive'])).toBe(false);
+    expect(conversationMatchesOrganizations(conversations[0], ['domain:acme-games.example'])).toBe(true);
+    expect(conversationMatchesOrganizations(conversations[1], ['domain:acme-games.example'])).toBe(false);
     const organizations = railOrganizations(conversations);
     expect(organizationSelectionSummary([], organizations)).toBe('All organizations');
-    expect(toggleOrganizationSelection([], 'domain:2k.com')).toEqual(['domain:2k.com']);
-    expect(toggleOrganizationSelection(['domain:2k.com'], 'domain:2k.com')).toEqual([]);
+    expect(toggleOrganizationSelection([], 'domain:contoso.example')).toEqual(['domain:contoso.example']);
+    expect(toggleOrganizationSelection(['domain:contoso.example'], 'domain:contoso.example')).toEqual([]);
     expect(
       normalizeOrganizationSelection(
-        ['missing', 'domain:2k.com'],
+        ['missing', 'domain:contoso.example'],
         organizations.map((item) => item.id)
       )
-    ).toEqual(['domain:2k.com']);
+    ).toEqual(['domain:contoso.example']);
   });
 
-  it('renders the Databricks and Acme organization artwork in menu rows', () => {
+  it('renders the Databricks mark and an uploaded customer logo in menu rows', () => {
     const organizations = railOrganizations(conversations);
     const databricks = organizations.find((organization) => organization.id === 'databricks');
-    const customer = organizations.find((organization) => organization.id === 'acme-interactive');
-    if (!databricks || !customer) throw new Error('expected canonical organizations');
+    if (!databricks) throw new Error('expected the Databricks organization');
+    const customer = {
+      ...databricks,
+      id: 'domain:acme.example',
+      domain: 'acme.example',
+      domainSuffixes: ['acme.example'],
+      name: 'Acme Interactive',
+      monogram: 'AI',
+      logoKey: 'monogram' as const,
+      logoUrl: '/api/organizations/logo/acme.example?v=1',
+      ariaLabel: 'Organization: Acme Interactive',
+    };
 
     const markup = renderToStaticMarkup(
       <>
@@ -67,8 +73,8 @@ describe('conversation organization filter', () => {
       </>
     );
     expect(markup).toContain('data-organization-id="databricks"');
-    expect(markup).toContain('data-organization-id="acme-interactive"');
-    expect(markup).toContain('roster-organization-mark--acme');
+    expect(markup).toContain('roster-organization-mark--image');
+    expect(markup).toContain('src="/api/organizations/logo/acme.example?v=1"');
   });
 });
 
