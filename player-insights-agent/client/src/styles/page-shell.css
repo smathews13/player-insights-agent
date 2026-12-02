@@ -129,6 +129,18 @@
   color: var(--db-body);
 }
 
+/* The first-run branding ask is a neutral storage-banner; only its actions are its own. */
+.setup-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.setup-notice-problem {
+  display: block;
+  margin-top: 6px;
+}
+
 /* ── Refresh ───────────────────────────────────────────────────────────────
    The pair every page that re-reads something ends its heading with: when it
    was last read, then the button. Here rather than in a page's own partial

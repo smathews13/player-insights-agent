@@ -97,6 +97,18 @@ export function OrganizationRow({
           >
             <Save className="roster-action-icon" aria-hidden="true" /> Save
           </Button>
+          {canManage && !canUploadLogo && onLogo ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled
+              title="Save a name for this organization first, then add its logo"
+              aria-label={`Upload logo for ${row.domain} (save a name first)`}
+            >
+              <ImageUp className="roster-action-icon" aria-hidden="true" /> Upload logo
+            </Button>
+          ) : null}
           {canUploadLogo ? (
             <>
               <input
@@ -115,10 +127,11 @@ export function OrganizationRow({
                 variant="ghost"
                 size="sm"
                 disabled={busy}
-                aria-label={`${row.logoUrl ? 'Replace' : 'Upload'} the logo for ${row.domain}`}
+                aria-label={`${row.logoUrl ? 'Replace' : 'Upload'} logo for ${row.domain}`}
                 onClick={() => logoInput.current?.click()}
               >
-                <ImageUp className="roster-action-icon" aria-hidden="true" /> Logo
+                <ImageUp className="roster-action-icon" aria-hidden="true" />{' '}
+                {row.logoUrl ? 'Replace logo' : 'Upload logo'}
               </Button>
               {row.logoUrl ? (
                 <Button
@@ -126,10 +139,11 @@ export function OrganizationRow({
                   variant="ghost"
                   size="sm"
                   disabled={busy}
-                  aria-label={`Remove the logo for ${row.domain}`}
+                  title="Remove this logo and show the short mark"
+                  aria-label={`Remove logo for ${row.domain}`}
                   onClick={() => onLogo?.(row, null)}
                 >
-                  <ImageOff className="roster-action-icon" aria-hidden="true" />
+                  <ImageOff className="roster-action-icon" aria-hidden="true" /> Remove logo
                 </Button>
               ) : null}
             </>

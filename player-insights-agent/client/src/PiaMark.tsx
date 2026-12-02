@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { brandShortName } from '../../shared/branding';
 import { useBranding } from './branding';
 
@@ -185,7 +185,8 @@ function LockupMark({
   tone: PiaMarkTone;
 }) {
   const { logoUrl } = useBranding();
-  if (logoUrl) {
+  const [failed, setFailed] = useState('');
+  if (logoUrl && logoUrl !== failed) {
     return (
       <img
         className="pia-lockup__logo"
@@ -193,6 +194,7 @@ function LockupMark({
         alt=""
         aria-hidden="true"
         style={{ height: measurements.markHeight, maxWidth: measurements.mark * 4 }}
+        onError={() => setFailed(logoUrl)}
       />
     );
   }
@@ -236,10 +238,17 @@ export function PiaTrackedCaption({
 function LockupName({ name, tone }: { name: PiaLockupName; tone: PiaMarkTone }) {
   const { settings } = useBranding();
   if (settings.appName) {
-    // A deployment's own name is shown as typed, without the product's two-tone treatment.
-    const full = <span className={`pia-wordmark ${wordmarkTone(tone)}`}>{settings.appName}</span>;
+    // A deployment's own name is shown as typed, without the product's two-tone
+    // treatment, and may shorten with an ellipsis where the product name may not.
+    const fullClass = `pia-wordmark pia-wordmark--custom ${wordmarkTone(tone)}`;
+    const shortClass = `pia-acronym pia-wordmark--custom ${wordmarkTone(tone)}`;
+    const full = (
+      <span className={fullClass} title={settings.appName}>
+        {settings.appName}
+      </span>
+    );
     const short = (
-      <span className={`pia-acronym ${wordmarkTone(tone)}`} aria-label={settings.appName}>
+      <span className={shortClass} aria-label={settings.appName} title={settings.appName}>
         {brandShortName(settings)}
       </span>
     );
@@ -247,8 +256,10 @@ function LockupName({ name, tone }: { name: PiaLockupName; tone: PiaMarkTone }) 
     if (name === 'acronym') return short;
     return (
       <>
-        <span className={`pia-wordmark ${wordmarkTone(tone)} pia-lockup__full`}>{settings.appName}</span>
-        <span className={`pia-acronym ${wordmarkTone(tone)} pia-lockup__acronym`} aria-label={settings.appName}>
+        <span className={`${fullClass} pia-lockup__full`} title={settings.appName}>
+          {settings.appName}
+        </span>
+        <span className={`${shortClass} pia-lockup__acronym`} aria-label={settings.appName} title={settings.appName}>
           {brandShortName(settings)}
         </span>
       </>
@@ -280,6 +291,7 @@ export function PiaLockup({
   as?: 'span' | 'div' | 'h1';
 }) {
   const measurements = PIA_LOCKUP_SEATS[seat];
+  const { settings } = useBranding();
   const style = {
     '--pia-lockup-gap': `${measurements.gap}px`,
     '--pia-lockup-type': `${measurements.type}px`,
@@ -288,7 +300,9 @@ export function PiaLockup({
   return (
     <Tag
       id={id}
-      className={`pia-lockup pia-lockup--${seat} pia-lockup--${name} ${className ?? ''}`.trim()}
+      className={`pia-lockup pia-lockup--${seat} pia-lockup--${name}${settings.appName ? ' pia-lockup--custom' : ''} ${
+        className ?? ''
+      }`.trim()}
       style={style}
     >
       <LockupMark measurements={measurements} tone={tone} />

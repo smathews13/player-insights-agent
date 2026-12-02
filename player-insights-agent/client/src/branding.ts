@@ -10,6 +10,7 @@ import {
   brandAppName,
   brandingFromResponse,
   brandShortName,
+  compactBrandName,
   EMPTY_BRANDING,
   type BrandingDocument,
   type BrandingSettings,
@@ -19,6 +20,8 @@ const NAME_CACHE_KEY = 'pia.branding-name.v1';
 
 const EMPTY_DOCUMENT: BrandingDocument = { settings: EMPTY_BRANDING, logoUrl: null, revision: 0 };
 let current: BrandingDocument = EMPTY_DOCUMENT;
+/** Whether the server's branding has arrived, and why not when it failed. */
+let loadState: { loaded: boolean; error: string } = { loaded: false, error: '' };
 const listeners = new Set<() => void>();
 
 function remembered(): Pick<BrandingSettings, 'appName' | 'appShortName'> | null {
@@ -42,6 +45,7 @@ export function rememberedAppName(): string {
 
 function publish(next: BrandingDocument): void {
   current = next;
+  loadState = { loaded: true, error: '' };
   try {
     window.localStorage.setItem(
       NAME_CACHE_KEY,
@@ -62,6 +66,22 @@ export function currentBranding(): BrandingDocument {
   return current;
 }
 
+/** Loaded, still loading, or failed with a reason, for the editor. */
+export function brandingLoadState(): { loaded: boolean; error: string } {
+  return loadState;
+}
+
+export function useBrandingLoadState(): { loaded: boolean; error: string } {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => loadState,
+    () => loadState
+  );
+}
+
 export function useBranding(): BrandingDocument {
   return useSyncExternalStore(
     (listener) => {
@@ -69,25 +89,38 @@ export function useBranding(): BrandingDocument {
       return () => listeners.delete(listener);
     },
     () => current,
-    () => EMPTY_DOCUMENT
+    // The app does not render on a server; static rendering (tests) sees what is loaded.
+    () => current
   );
 }
 
 /** The app's display names, with the product defaults where nothing is set. */
-export function useBrandNames(): { appName: string; shortName: string } {
+export function useBrandNames(): { appName: string; shortName: string; compactName: string; custom: boolean } {
   const { settings } = useBranding();
-  return { appName: brandAppName(settings), shortName: brandShortName(settings) };
+  return {
+    appName: brandAppName(settings),
+    shortName: brandShortName(settings),
+    compactName: compactBrandName(settings),
+    custom: Boolean(settings.appName),
+  };
+}
+
+function failLoad(error: string): null {
+  loadState = { loaded: false, error };
+  for (const listener of listeners) listener();
+  return null;
 }
 
 export async function loadBranding(): Promise<BrandingDocument | null> {
   try {
     const response = await fetch('/api/branding', { credentials: 'same-origin' });
-    if (!response.ok) return null;
+    if (!response.ok) return failLoad('Branding could not be read. Nothing can be saved until it loads.');
     const loaded = brandingFromResponse(await response.json());
-    if (loaded) publish(loaded);
+    if (!loaded) return failLoad('The server answered with branding this page cannot read.');
+    publish(loaded);
     return loaded;
   } catch {
-    return null;
+    return failLoad('Branding could not be read. Nothing can be saved until it loads.');
   }
 }
 

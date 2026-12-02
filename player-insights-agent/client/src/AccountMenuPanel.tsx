@@ -161,7 +161,7 @@ export function AccountMenuPanel({
 }) {
   const canonicalEmail = canonicalIdentityEmail(identity);
   const name = identityDisplayName(identity);
-  const { appName } = useBrandNames();
+  const { compactName: appName } = useBrandNames();
   const organization = identity.organization ?? organizationForEmail(canonicalEmail, identity.organizations ?? []);
   const feedbackMenuId = useId();
   const feedbackTriggerRef = useRef<HTMLButtonElement>(null);

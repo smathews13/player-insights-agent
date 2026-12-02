@@ -3687,7 +3687,7 @@ html[data-theme='dark'] .settings-overlay .settings-page.settings-modal {
   max-width: 200px;
   object-fit: contain;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-md, 6px);
   padding: 4px;
   background: var(--card);
 }
@@ -3699,8 +3699,7 @@ html[data-theme='dark'] .settings-overlay .settings-page.settings-modal {
   margin-bottom: 12px;
 }
 
-.branding-fields label {
+.branding-editor {
   display: grid;
-  gap: 4px;
-  font-size: var(--text-sm);
+  gap: 16px;
 }

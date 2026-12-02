@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Building2 } from 'lucide-react';
 import type { OrganizationMapping } from '../../shared/organization-contract';
 import { ORGANIZATION_LOGOS } from './organization-logos';
@@ -13,7 +14,9 @@ import './styles/organization-avatar.css';
  * Only an identity with no resolvable domain uses the neutral building glyph.
  */
 export function OrganizationAvatar({ organization }: { organization: OrganizationMapping }) {
-  const image = organization.logoUrl;
+  // An uploaded logo that fails to load falls back to the local mark or monogram.
+  const [failed, setFailed] = useState('');
+  const image = organization.logoUrl && organization.logoUrl !== failed ? organization.logoUrl : undefined;
   const logo = image ? undefined : ORGANIZATION_LOGOS[organization.logoKey];
   const unknown = organization.fallback === 'building';
   const markClass = `roster-organization-mark roster-organization-mark--${
@@ -33,7 +36,13 @@ export function OrganizationAvatar({ organization }: { organization: Organizatio
   if (image) {
     return (
       <span {...attributes} className={`${markClass} roster-organization-mark--image`}>
-        <img className="roster-organization-logo-image" src={image} alt="" aria-hidden="true" />
+        <img
+          className="roster-organization-logo-image"
+          src={image}
+          alt=""
+          aria-hidden="true"
+          onError={() => setFailed(image)}
+        />
       </span>
     );
   }

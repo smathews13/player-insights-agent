@@ -214,7 +214,7 @@ import { notifyFeedbackChanged } from './feedback-events';
 import { QuestionAttributionBubble } from './QuestionAttributionBubble';
 import { OrganizationUserBadge } from './OrganizationUserBadge';
 import { useBranding } from './branding';
-import { brandAppName, visibleExampleQuestions } from '../../shared/branding';
+import { compactBrandName, visibleExampleQuestions } from '../../shared/branding';
 
 const ConversationFilters = lazy(() =>
   import('./ConversationFilters').then(({ ConversationFilters: filters }) => ({ default: filters }))
@@ -439,7 +439,7 @@ export function HomePage() {
   const signedInAddress = signedInOwner(identity.signedInAs);
   const [draft, setDraft] = useState('');
   const branding = useBranding();
-  const brandName = brandAppName(branding.settings);
+  const brandName = compactBrandName(branding.settings);
   const exampleQuestions = visibleExampleQuestions(branding.settings);
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [olderMessages, setOlderMessages] = useState<{ hasMore: boolean; cursor: string | null }>({
@@ -2802,7 +2802,12 @@ export function HomePage() {
                 <ul className="ask-hero-examples" aria-label="Example questions">
                   {exampleQuestions.map((example) => (
                     <li key={example}>
-                      <button type="button" className="ask-hero-example" onClick={() => setDraft(example)}>
+                      <button
+                        type="button"
+                        className="ask-hero-example"
+                        title={example}
+                        onClick={() => setDraft(example)}
+                      >
                         {example}
                       </button>
                     </li>

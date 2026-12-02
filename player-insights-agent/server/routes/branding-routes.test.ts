@@ -49,7 +49,7 @@ function mount() {
     (method: string) =>
     (path: string, ...chain: Handler[]) =>
       handlers.set(`${method} ${path}`, chain);
-  const app = { get: add('GET'), put: add('PUT'), delete: add('DELETE') };
+  const app = { get: add('GET'), put: add('PUT'), post: add('POST'), delete: add('DELETE') };
   const appkit = { lakebase: {}, server: { extend: (register: (target: typeof app) => void) => register(app) } };
   setupBrandingRoutes(appkit as unknown as InsightsAppKit);
   return async (method: string, path: string, req: { body?: unknown; params?: Record<string, string> } = {}) => {

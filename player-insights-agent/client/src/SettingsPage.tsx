@@ -46,7 +46,7 @@ import {
 } from './settings-sections';
 import { UserRoleEditor } from './UserRoleEditor';
 import { OrganizationProfileEditor } from './OrganizationProfileEditor';
-import { BrandingEditor } from './BrandingEditor';
+import { BRANDING_SETTINGS_FORM_ID, BrandingEditor } from './BrandingEditor';
 import { AppGroupEditor } from './AppGroupEditor';
 import { Button, Switch } from './ui';
 import { Dialog } from './Dialog';
@@ -280,11 +280,13 @@ export function SettingsPage({
   const form =
     active === 'runtime' || active === 'appearance'
       ? RUNTIME_SETTINGS_FORM_ID
-      : active === 'egress'
-        ? EGRESS_SETTINGS_FORM_ID
-        : active === 'experimental'
-          ? BENCHMARK_SETTINGS_FORM_ID
-          : undefined;
+      : active === 'branding'
+        ? BRANDING_SETTINGS_FORM_ID
+        : active === 'egress'
+          ? EGRESS_SETTINGS_FORM_ID
+          : active === 'experimental'
+            ? BENCHMARK_SETTINGS_FORM_ID
+            : undefined;
   const notice = saveNotice(saveState);
   const saving = saveInFlight(saveState);
   /*
@@ -401,7 +403,14 @@ export function SettingsPage({
                 onValidityChange={setPaneValid}
               />
             ) : null}
-            {active === 'appearance' && adminView ? <BrandingEditor /> : null}
+            {active === 'branding' ? (
+              <div className="settings-pane settings-branding">
+                <div className="settings-pane-heading">
+                  <h3>Branding</h3>
+                </div>
+                <BrandingEditor onSaveState={setSaveState} onDirtyChange={handlePaneDirty} />
+              </div>
+            ) : null}
             {active === 'environment' ? (
               <EnvironmentPanel
                 showAccessGuide={showsAdminSurfaces(role.state)}

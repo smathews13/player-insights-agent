@@ -15,8 +15,8 @@ describe('branding settings', () => {
       signInText: 'Line one\r\n\r\n\r\n\r\nLine <two>',
       exampleQuestions: ['  Weekly actives by title? '],
     });
-    expect(parsed.appName).toBe('Acme b Insights /b');
-    expect(parsed.signInText).toBe('Line one\n\nLine two');
+    expect(parsed.appName).toBe('Acme Insights');
+    expect(parsed.signInText).toBe('Line one\n\nLine');
     expect(parsed.exampleQuestions).toEqual(['Weekly actives by title?']);
   });
 

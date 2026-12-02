@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
-import { ImageUp, Save, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ImageUp, RotateCcw, Trash2 } from 'lucide-react';
 import { Button, Input, Textarea } from './ui';
-import { PiaBusyButtonContent } from './PiaLoader';
+import { PiaBusyButtonContent, PiaLoader } from './PiaLoader';
 import { BrandingSettingsSchema } from '../../shared/branding-schema';
 import {
   DEFAULT_APP_NAME,
@@ -9,46 +9,73 @@ import {
   MAX_EXAMPLE_QUESTIONS,
   type BrandingSettings,
 } from '../../shared/branding';
-import { removeBrandingLogo, saveBranding, uploadBrandingLogo, useBranding } from './branding';
+import {
+  loadBranding,
+  removeBrandingLogo,
+  saveBranding,
+  uploadBrandingLogo,
+  useBranding,
+  useBrandingLoadState,
+} from './branding';
 import { BRAND_IMAGE_ACCEPT, brandImageProblem } from './brand-image';
+import type { SettingsSaveState } from './settings-save-state';
+
+export const BRANDING_SETTINGS_FORM_ID = 'settings-branding-form';
 
 type Draft = Omit<BrandingSettings, 'exampleQuestions'> & { exampleQuestions: string };
+type TextField = keyof Draft;
 
 function draftFrom(settings: BrandingSettings): Draft {
   return { ...settings, exampleQuestions: settings.exampleQuestions.join('\n') };
 }
 
+function changedFields(draft: Draft, saved: Draft): number {
+  return (Object.keys(saved) as TextField[]).filter((key) => draft[key].trim() !== saved[key].trim()).length;
+}
+
 /**
  * The deployment's own name, logo and words. Administrators only; stored in the
  * deployment's Lakebase, so it survives every Deploy from Git.
+ *
+ * The text fields are a form the Settings footer saves, so unsaved edits count
+ * as unsaved changes. The logo, like Identity's rows, saves the moment it is
+ * chosen.
  */
-export function BrandingEditor() {
+export function BrandingEditor({
+  onSaveState = () => undefined,
+  onDirtyChange = () => undefined,
+}: {
+  onSaveState?: (state: SettingsSaveState) => void;
+  onDirtyChange?: (count: number) => void;
+}) {
   const branding = useBranding();
-  const [draft, setDraft] = useState<Draft>(() => draftFrom(branding.settings));
-  const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState('');
+  const load = useBrandingLoadState();
+  const saved = useMemo(() => draftFrom(branding.settings), [branding.settings]);
+  const [draft, setDraft] = useState<Draft>(saved);
+  const [logoBusy, setLogoBusy] = useState(false);
+  const [logoOutcome, setLogoOutcome] = useState('');
   const file = useRef<HTMLInputElement>(null);
-  const field = <K extends keyof Draft>(key: K) => ({
+  const dirty = changedFields(draft, saved);
+
+  useEffect(() => {
+    if (!load.loaded && !load.error) void loadBranding();
+  }, [load.loaded, load.error]);
+  // A save anywhere (another tab, the setup prompt) refreshes an untouched form.
+  useEffect(() => {
+    setDraft((current) => (changedFields(current, saved) === 0 || !load.loaded ? saved : current));
+  }, [saved, load.loaded]);
+  useEffect(() => onDirtyChange(load.loaded ? dirty : 0), [dirty, load.loaded, onDirtyChange]);
+
+  const field = (key: TextField) => ({
     value: draft[key],
-    disabled: busy,
-    onChange: (event: { target: { value: string } }) =>
-      setDraft((current) => ({ ...current, [key]: event.target.value })),
+    disabled: !load.loaded,
+    onChange: (event: { target: { value: string } }) => {
+      setDraft((current) => ({ ...current, [key]: event.target.value }));
+      onSaveState({ kind: 'idle' });
+    },
   });
 
-  const run = async (work: () => Promise<unknown>, said: string) => {
-    setBusy(true);
-    setOutcome('');
-    try {
-      await work();
-      setOutcome(said);
-    } catch (cause) {
-      setOutcome(cause instanceof Error ? cause.message : 'Branding was not saved.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const save = () => {
+  const submit = async () => {
     const parsed = BrandingSettingsSchema.safeParse({
       ...draft,
       exampleQuestions: draft.exampleQuestions
@@ -57,111 +84,188 @@ export function BrandingEditor() {
         .filter(Boolean),
     });
     if (!parsed.success) {
-      setOutcome(parsed.error.issues[0]?.message ?? 'Check the branding fields.');
+      onSaveState({ kind: 'failed', message: parsed.error.issues[0]?.message ?? 'Check the branding fields.' });
       return;
     }
-    void run(async () => {
-      const saved = await saveBranding(branding.revision, parsed.data);
-      setDraft(draftFrom(saved.settings));
-    }, 'Branding saved. Everyone sees it on their next page load.');
+    onSaveState({ kind: 'saving' });
+    try {
+      const document = await saveBranding(branding.revision, parsed.data);
+      setDraft(draftFrom(document.settings));
+      onDirtyChange(0);
+      onSaveState({ kind: 'saved', count: Math.max(1, dirty) });
+    } catch (cause) {
+      onSaveState({ kind: 'failed', message: cause instanceof Error ? cause.message : 'Branding was not saved.' });
+    }
   };
 
-  return (
-    <section className="settings-identity-section branding-editor" aria-labelledby="branding-editor-title">
-      <h4 id="branding-editor-title" className="settings-section-title">
-        Branding
-      </h4>
-      <p className="admin-list-note">
-        Your deployment’s own name, logo and wording. They are stored with this app, so a Deploy from Git keeps them.
-        Leave a field empty to use the default.
-      </p>
-      <div className="branding-logo">
-        {branding.logoUrl ? (
-          <img className="branding-logo-preview" src={branding.logoUrl} alt="Current app logo" />
+  const logo = async (work: () => Promise<unknown>, said: string) => {
+    setLogoBusy(true);
+    setLogoOutcome('');
+    try {
+      await work();
+      setLogoOutcome(said);
+    } catch (cause) {
+      setLogoOutcome(cause instanceof Error ? cause.message : 'The logo was not saved.');
+    } finally {
+      setLogoBusy(false);
+    }
+  };
+
+  if (!load.loaded) {
+    return (
+      <div className="branding-editor">
+        {load.error ? (
+          <>
+            <p className="admin-list-error" role="alert">
+              {load.error}
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={() => void loadBranding()}>
+              <RotateCcw aria-hidden="true" /> Try again
+            </Button>
+          </>
         ) : (
-          <span className="admin-list-note">The app shows its default mark.</span>
+          <PiaLoader variant="inline" label="Reading branding" className="admin-list-note" />
         )}
-        <input
-          ref={file}
-          type="file"
-          accept={BRAND_IMAGE_ACCEPT}
-          hidden
-          onChange={(event) => {
-            const chosen = event.target.files?.[0];
-            event.target.value = '';
-            if (!chosen) return;
-            const problem = brandImageProblem(chosen);
-            if (problem) {
-              setOutcome(problem);
-              return;
-            }
-            void run(() => uploadBrandingLogo(chosen), 'Logo saved.');
-          }}
-        />
-        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => file.current?.click()}>
-          <ImageUp aria-hidden="true" /> {branding.logoUrl ? 'Replace logo' : 'Upload logo'}
-        </Button>
-        {branding.logoUrl ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={busy}
-            onClick={() => void run(() => removeBrandingLogo(), 'Logo removed.')}
-          >
-            <Trash2 aria-hidden="true" /> Remove logo
-          </Button>
-        ) : null}
-        <span className="admin-list-note">PNG, JPEG or WebP, up to 256 KB.</span>
       </div>
-      <div className="branding-fields">
-        <label>
-          <span>App name</span>
-          <Input {...field('appName')} placeholder={DEFAULT_APP_NAME} maxLength={60} />
-        </label>
-        <label>
-          <span>Short name</span>
-          <Input {...field('appShortName')} placeholder={DEFAULT_APP_SHORT_NAME} maxLength={12} />
-        </label>
-        <label>
-          <span>Sign-in text</span>
-          <Textarea {...field('signInText')} rows={3} maxLength={600} placeholder="Shown on the sign-in card." />
-        </label>
-        <label>
-          <span>Home page welcome</span>
-          <Input
-            {...field('homeWelcome')}
-            maxLength={160}
-            placeholder="What would you like to understand about your players?"
-          />
-        </label>
-        <label>
-          <span>Example questions, one per line (up to {MAX_EXAMPLE_QUESTIONS})</span>
-          <Textarea {...field('exampleQuestions')} rows={4} />
-        </label>
-        <label>
-          <span>Footer text</span>
-          <Input
-            {...field('footerText')}
-            maxLength={200}
-            placeholder="For example: Questions? Contact the data team."
-          />
-        </label>
-        <label>
-          <span>Footer link label</span>
-          <Input {...field('footerLinkLabel')} maxLength={60} placeholder="Support" />
-        </label>
-        <label>
-          <span>Footer link</span>
-          <Input {...field('footerLinkUrl')} maxLength={500} placeholder="https://" />
-        </label>
-      </div>
-      <Button type="button" disabled={busy} onClick={save}>
-        <PiaBusyButtonContent busy={busy} label="Save branding" busyLabel="Saving" icon={<Save />} />
-      </Button>
-      <p className="admin-list-note admin-list-outcome" role="status" aria-live="polite">
-        {outcome}
+    );
+  }
+
+  return (
+    <form
+      id={BRANDING_SETTINGS_FORM_ID}
+      className="branding-editor"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <p className="settings-row-note">
+        Your deployment’s own name, logo and wording. They are stored with this app, so a Deploy from Git keeps them.
+        Leave a field empty to use the default. Organization names and logos are under Identity.
       </p>
-    </section>
+
+      <section className="runtime-section" aria-labelledby="branding-logo-label">
+        <p id="branding-logo-label" className="runtime-section-label">
+          Logo
+        </p>
+        <div className="branding-logo">
+          {branding.logoUrl ? (
+            <img className="branding-logo-preview" src={branding.logoUrl} alt="Current app logo" />
+          ) : (
+            <span className="runtime-control-note">The app shows its default mark.</span>
+          )}
+          <input
+            ref={file}
+            type="file"
+            accept={BRAND_IMAGE_ACCEPT}
+            hidden
+            onChange={(event) => {
+              const chosen = event.target.files?.[0];
+              event.target.value = '';
+              if (!chosen) return;
+              const problem = brandImageProblem(chosen);
+              if (problem) {
+                setLogoOutcome(problem);
+                return;
+              }
+              void logo(() => uploadBrandingLogo(chosen), 'Logo saved.');
+            }}
+          />
+          <Button type="button" variant="outline" size="sm" disabled={logoBusy} onClick={() => file.current?.click()}>
+            <PiaBusyButtonContent
+              busy={logoBusy}
+              label={branding.logoUrl ? 'Replace logo' : 'Upload logo'}
+              busyLabel="Saving"
+              icon={<ImageUp />}
+            />
+          </Button>
+          {branding.logoUrl ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={logoBusy}
+              title="Show the default mark again"
+              onClick={() => void logo(() => removeBrandingLogo(), 'Logo removed.')}
+            >
+              <Trash2 aria-hidden="true" /> Remove logo
+            </Button>
+          ) : null}
+        </div>
+        <span className="runtime-control-note">PNG, JPEG or WebP, up to 256 KB. Saved as soon as it is chosen.</span>
+        <p className="admin-list-note admin-list-outcome" role="status" aria-live="polite">
+          {logoOutcome}
+        </p>
+      </section>
+
+      <section className="runtime-section" aria-labelledby="branding-name-label">
+        <p id="branding-name-label" className="runtime-section-label">
+          Name
+        </p>
+        <div className="branding-fields">
+          <label className="runtime-field">
+            <span className="runtime-field-label">App name</span>
+            <Input {...field('appName')} placeholder={DEFAULT_APP_NAME} maxLength={60} />
+          </label>
+          <label className="runtime-field">
+            <span className="runtime-field-label">Short name</span>
+            <span className="runtime-control-note">Used where space is tight.</span>
+            <Input {...field('appShortName')} placeholder={DEFAULT_APP_SHORT_NAME} maxLength={12} />
+          </label>
+        </div>
+      </section>
+
+      <section className="runtime-section" aria-labelledby="branding-words-label">
+        <p id="branding-words-label" className="runtime-section-label">
+          Wording
+        </p>
+        <div className="branding-fields">
+          <label className="runtime-field">
+            <span className="runtime-field-label">Sign-in text</span>
+            <Textarea {...field('signInText')} rows={3} maxLength={600} placeholder="Shown on the sign-in card." />
+          </label>
+          <label className="runtime-field">
+            <span className="runtime-field-label">Home page welcome</span>
+            <Input
+              {...field('homeWelcome')}
+              maxLength={160}
+              placeholder="What would you like to understand about your players?"
+            />
+          </label>
+          <label className="runtime-field">
+            <span className="runtime-field-label">Example questions</span>
+            <span className="runtime-control-note">
+              One per line, up to {MAX_EXAMPLE_QUESTIONS}. People can click one to ask it.
+            </span>
+            <Textarea {...field('exampleQuestions')} rows={4} />
+          </label>
+        </div>
+      </section>
+
+      <section className="runtime-section" aria-labelledby="branding-footer-label">
+        <p id="branding-footer-label" className="runtime-section-label">
+          Footer
+        </p>
+        <div className="branding-fields">
+          <label className="runtime-field">
+            <span className="runtime-field-label">Footer text</span>
+            <Input
+              {...field('footerText')}
+              maxLength={200}
+              placeholder="For example: Questions? Contact the data team."
+            />
+          </label>
+          <label className="runtime-field">
+            <span className="runtime-field-label">Link label</span>
+            <Input {...field('footerLinkLabel')} maxLength={60} placeholder="Support" />
+          </label>
+          <label className="runtime-field">
+            <span className="runtime-field-label">Link</span>
+            <span className="runtime-control-note">A full https:// address. Opens in a new tab.</span>
+            <Input {...field('footerLinkUrl')} maxLength={500} placeholder="https://" />
+          </label>
+        </div>
+      </section>
+    </form>
   );
 }

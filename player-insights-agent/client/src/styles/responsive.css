@@ -219,6 +219,16 @@
     overflow: visible;
     text-overflow: clip;
   }
+  /* A long custom app name shortens instead of pushing the settings and menu off a phone. */
+  .app-header > .brand-lockup:has(.pia-lockup--custom) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .brand-lockup .pia-wordmark--custom {
+    max-width: 42vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   /* The divider between the lockup and the tabs goes with the tabs: below this
      width there is no row for it to separate the lockup from. */
   .brand-lockup .app-chrome-rule {

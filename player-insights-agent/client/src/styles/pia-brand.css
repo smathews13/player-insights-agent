@@ -174,3 +174,24 @@ html[data-theme='dark'] .pia-type--light .pia-accent {
   width: auto;
   object-fit: contain;
 }
+
+/* A deployment's own name may be long. Unlike the product wordmark it gives way:
+   one line with an ellipsis in the header (its full text is the title), and
+   wrapping on the sign-in card, where there is room below. */
+.pia-wordmark--custom {
+  min-width: 0;
+  max-width: min(32ch, 34vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.brand-lockup .pia-lockup--custom,
+.brand-lockup .pia-lockup--custom .pia-wordmark--custom {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.pia-lockup--hero .pia-wordmark--custom {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

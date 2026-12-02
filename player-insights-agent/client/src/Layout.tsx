@@ -55,7 +55,12 @@ import { prefetchLazyRoute } from './lazy-routes';
 import { monitoringTabHref } from './monitoring-session';
 import { browserMotionRuns, startRouteEnter } from './motion-transitions';
 import { useStartupReadiness } from './startup-readiness';
-import { useBranding } from './branding';
+import { BrandFooter } from './BrandFooter';
+
+/** Administrators only, so it stays out of everyone else's first load. */
+const BrandingSetupPrompt = lazy(() =>
+  import('./BrandingSetupPrompt').then(({ BrandingSetupPrompt: prompt }) => ({ default: prompt }))
+);
 
 const SettingsPage = lazy(() => import('./SettingsPage').then((loaded) => ({ default: loaded.SettingsPage })));
 const AccountMenu = lazy(() => import('./AccountMenu').then((loaded) => ({ default: loaded.AccountMenu })));
@@ -711,6 +716,11 @@ export function Layout() {
           moved here, and four things vanished from the header on the way. An
           unexplained move reads as a fault. */}
         <RoleLostNotice />
+        {showsAdminSurfaces(role.state) ? (
+          <Suspense fallback={null}>
+            <BrandingSetupPrompt enabled />
+          </Suspense>
+        ) : null}
 
         <main className="flex-1">
           {/* The flags travel to the settings page through the outlet rather than
@@ -750,21 +760,5 @@ export function Layout() {
         ) : null}
       </div>
     </div>
-  );
-}
-
-/** The deployment's own footer line and link, when an administrator set one. */
-function BrandFooter() {
-  const { settings } = useBranding();
-  if (!settings.footerText && !settings.footerLinkUrl) return null;
-  return (
-    <footer className="brand-footer">
-      {settings.footerText ? <span>{settings.footerText}</span> : null}
-      {settings.footerLinkUrl ? (
-        <a href={settings.footerLinkUrl} target="_blank" rel="noreferrer noopener">
-          {settings.footerLinkLabel || settings.footerLinkUrl}
-        </a>
-      ) : null}
-    </footer>
   );
 }

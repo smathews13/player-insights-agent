@@ -8,6 +8,7 @@ const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   'runtime',
   'environment',
   'appearance',
+  'branding',
   'egress',
   'experimental',
 ];

@@ -139,6 +139,24 @@ export async function writeBranding(
   return readBranding(store, { maxAgeMs: 0 });
 }
 
+/** Whether an administrator ever saved branding, uploaded a logo, or chose to keep the defaults. */
+export async function brandingConfigured(store: AdminStore): Promise<boolean> {
+  const { rows } = await store.query(`SELECT 1 FROM ${APP_BRANDING_TABLE} WHERE id = $1`, [ROW_ID]);
+  return rows.length > 0;
+}
+
+/** The email domains people ask from, most active first, for the setup prompt. */
+export async function activeEmailDomains(store: AdminStore, limit = 10): Promise<string[]> {
+  const { rows } = await store.query(
+    `SELECT lower(split_part(user_email, '@', 2)) AS domain, count(*) AS n
+       FROM ${APP_SCHEMA}.conversations
+      WHERE position('@' in user_email) > 1
+      GROUP BY 1 ORDER BY n DESC LIMIT $1`,
+    [limit]
+  );
+  return rows.map((row) => (typeof row.domain === 'string' ? row.domain : '')).filter(Boolean);
+}
+
 export async function writeBrandingLogo(store: AdminStore, image: StoredImage | null, actor: string): Promise<void> {
   await store.query(
     `INSERT INTO ${APP_BRANDING_TABLE} (id, logo_mime, logo_data, logo_updated_at, updated_by)

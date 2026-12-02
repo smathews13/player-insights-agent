@@ -12,10 +12,11 @@ export const AI_ANALYSIS_CAVEAT = 'Player Insights Agent analysis. AI can make m
  * shared copy, once.
  */
 export function AIAnalysisCaveat({ className = '', showMark = true }: { className?: string; showMark?: boolean }) {
-  const { appName } = useBrandNames();
+  const { appName, custom } = useBrandNames();
   return (
     <p className={className} data-ai-analysis-caveat="">
-      {showMark ? <PiaAvatar size={14} /> : null}
+      {/* The product mark belongs to the product name; a deployment's own name stands alone. */}
+      {showMark && !custom ? <PiaAvatar size={14} /> : null}
       <span>{`${appName} analysis. AI can make mistakes.`}</span>
     </p>
   );

@@ -67,6 +67,7 @@ describe('Settings modal', () => {
       ['runtime', 'lucide-gauge', 'Runtime'],
       ['environment', 'lucide-server-cog', 'Environment'],
       ['appearance', 'lucide-palette', 'Appearance'],
+      ['branding', 'lucide-stamp', 'Branding'],
       ['egress', 'lucide-network', 'Egress controls'],
       ['experimental', 'lucide-flask-conical', 'Experimental'],
     ] as const;

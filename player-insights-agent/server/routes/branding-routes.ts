@@ -7,14 +7,17 @@
  */
 import { raw, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { MAX_BRAND_IMAGE_BYTES } from '../../shared/branding';
+import { EMPTY_BRANDING, MAX_BRAND_IMAGE_BYTES } from '../../shared/branding';
 import { BrandingSettingsSchema } from '../../shared/branding-schema';
 import { organizationProfileDomain } from '../../shared/organization-mapping';
 import { recordAdminAction, type AdminAction } from '../lib/admin-roles';
+import { organizationForEmail } from '../../shared/organization-mapping';
 import {
   BrandImageRefusal,
   BrandingConflict,
+  activeEmailDomains,
   brandImageType,
+  brandingConfigured,
   readBranding,
   readBrandingLogo,
   readOrganizationLogo,
@@ -23,7 +26,7 @@ import {
   writeOrganizationLogo,
   type StoredImage,
 } from '../lib/brand-assets';
-import { refreshOrganizationProfiles } from '../lib/organization-profiles';
+import { currentOrganizationMappings, refreshOrganizationProfiles } from '../lib/organization-profiles';
 import { userEmail, type InsightsAppKit } from './insights-routes';
 
 const BrandingWrite = z.strictObject({
@@ -106,6 +109,46 @@ export function setupBrandingRoutes(appkit: InsightsAppKit): void {
         sendImage(res, await readOrganizationLogo(store, domain));
       } catch (error) {
         unavailable(res, error, 'The logo could not be read');
+      }
+    });
+
+    // After a fresh deploy nothing is branded yet: administrators are asked once,
+    // until someone saves branding, uploads a logo or keeps the defaults.
+    app.get('/api/admin/branding/setup', async (_req, res) => {
+      try {
+        const configured = await brandingConfigured(store);
+        await refreshOrganizationProfiles(store);
+        const mappings = currentOrganizationMappings();
+        const unnamedDomains = (await activeEmailDomains(store).catch(() => []))
+          .filter((domain) => {
+            const organization = organizationForEmail(`someone@${domain}`, mappings);
+            return organization.id === `domain:${domain}` && organization.name === domain;
+          })
+          .slice(0, 3);
+        res.json({ needed: !configured, unnamedDomains });
+      } catch (error) {
+        unavailable(res, error, 'Branding setup could not be read');
+      }
+    });
+
+    app.post('/api/admin/branding/setup/keep-defaults', async (req, res) => {
+      const actor = userEmail(req);
+      try {
+        const current = await readBranding(store, { maxAgeMs: 0 });
+        const document = await writeBranding(
+          store,
+          current.revision > 0 ? current.settings : EMPTY_BRANDING,
+          current.revision,
+          actor
+        );
+        await audit(actor, 'branding-saved', `${actor} kept the default branding.`);
+        res.json(document);
+      } catch (error) {
+        if (error instanceof BrandingConflict) {
+          res.status(409).json({ error: 'branding_conflict', detail: error.message });
+          return;
+        }
+        unavailable(res, error, 'The choice was not saved');
       }
     });
 

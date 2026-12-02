@@ -5,13 +5,14 @@
 import { z } from 'zod';
 import { MAX_EXAMPLE_QUESTIONS, type BrandingSettings } from './branding';
 
-/** Plain text on one line: no control characters, no angle brackets, trimmed. */
+/** Plain text on one line: no markup, no control characters, trimmed. */
 function line(max: number) {
   return z
     .string()
     .max(max * 2)
     .transform((value) =>
       value
+        .replace(/<[^<>]*>/g, ' ')
         .replace(/[\p{Cc}\p{Cf}<>]/gu, ' ')
         .replace(/\s+/g, ' ')
         .trim()
@@ -27,6 +28,7 @@ function paragraph(max: number) {
     .transform((value) =>
       value
         .replace(/\r\n?/g, '\n')
+        .replace(/<[^<>]*>/g, ' ')
         .replace(/[<>]/g, ' ')
         .replace(/[^\S\n]+/g, ' ')
         .replace(/[\p{Cc}\p{Cf}]/gu, (character) => (character === '\n' ? '\n' : ''))

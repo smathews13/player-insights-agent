@@ -67,6 +67,14 @@ export function brandShortName(
   return settings?.appShortName || (settings?.appName ? settings.appName : DEFAULT_APP_SHORT_NAME);
 }
 
+/** The name for tight spots such as button labels: the full name when short, the short name otherwise. */
+export function compactBrandName(
+  settings: Pick<BrandingSettings, 'appName' | 'appShortName'> | null | undefined
+): string {
+  const full = brandAppName(settings);
+  return full.length <= 24 ? full : settings?.appShortName || `${full.slice(0, 23)}…`;
+}
+
 /** The settings with blank example questions dropped, as the home page shows them. */
 export function visibleExampleQuestions(settings: Pick<BrandingSettings, 'exampleQuestions'>): string[] {
   return settings.exampleQuestions.map((question) => question.trim()).filter(Boolean);
