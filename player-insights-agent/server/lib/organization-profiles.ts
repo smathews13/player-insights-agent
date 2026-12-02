@@ -24,9 +24,17 @@ export interface StoredOrganizationProfile extends OrganizationProfile {
   updatedAt: string;
 }
 
+const PROFILE_COLUMNS = 'domain, name, monogram, updated_by, updated_at';
+
 export async function readOrganizationProfiles(store: AdminStore): Promise<StoredOrganizationProfile[]> {
-  // Whole rows, so a database the logo migration has not reached yet still reads.
-  const result = await store.query(`SELECT * FROM ${ORGANIZATION_PROFILES_TABLE} ORDER BY domain ASC`);
+  // Never the logo's bytes: this runs every REFRESH_MS on every instance.
+  const result = await store
+    .query(`SELECT ${PROFILE_COLUMNS}, logo_updated_at FROM ${ORGANIZATION_PROFILES_TABLE} ORDER BY domain ASC`)
+    .catch((error: unknown) => {
+      // A database the logo migration has not reached yet has no such column.
+      if ((error as { code?: unknown } | null)?.code !== '42703') throw error;
+      return store.query(`SELECT ${PROFILE_COLUMNS} FROM ${ORGANIZATION_PROFILES_TABLE} ORDER BY domain ASC`);
+    });
   return result.rows.flatMap((row) => {
     const domain = organizationProfileDomain(columnText(row.domain));
     const name = organizationProfileName(columnText(row.name));
@@ -113,7 +121,8 @@ export function resetOrganizationProfileCache(): void {
 
 export function refreshOrganizationProfiles(store: AdminStore, force = false): Promise<void> {
   if (!force && loadedAt > 0 && Date.now() - loadedAt < REFRESH_MS) return Promise.resolve();
-  if (inflight) return inflight;
+  // A read already running may have started before the write that forced this one.
+  if (inflight) return force ? inflight.then(() => refreshOrganizationProfiles(store, true)) : inflight;
   inflight = readOrganizationProfiles(store)
     .then((profiles) => {
       lastWarning = '';

@@ -882,7 +882,6 @@ nav a {
   text-decoration: underline;
 }
 
-.brand-footer-external {
-  width: 12px;
-  height: 12px;
+.brand-footer-label {
+  overflow-wrap: anywhere;
 }

@@ -11,7 +11,7 @@ import {
 } from './organization-profiles-api';
 import { organizationDraftProblem, organizationFromRow } from './organization-profile-draft';
 import { organizationProfileDomain } from '../../shared/organization-mapping';
-import { removeOrganizationLogo, uploadOrganizationLogo } from './branding';
+import { removeOrganizationLogo, uploadOrganizationLogo } from './branding-admin';
 import { BRAND_IMAGE_ACCEPT, brandImageProblem } from './brand-image';
 import type { OrganizationProfileRow } from '../../shared/organization-mapping';
 

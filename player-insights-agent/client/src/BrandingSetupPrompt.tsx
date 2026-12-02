@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { Info } from 'lucide-react';
 import { Alert, AlertDescription, Button } from './ui';
 import { PiaBusyButtonContent } from './PiaLoader';
@@ -32,6 +32,7 @@ function notNowThisSession(): boolean {
 export function BrandingSetupPrompt({ enabled }: { enabled: boolean }) {
   const branding = useBranding();
   const navigate = useNavigate();
+  const location = useLocation();
   const [status, setStatus] = useState<SetupStatus | null>(null);
   const [hidden, setHidden] = useState(notNowThisSession);
   const [busy, setBusy] = useState(false);
@@ -54,6 +55,11 @@ export function BrandingSetupPrompt({ enabled }: { enabled: boolean }) {
 
   if (!showsSetupPrompt({ enabled, hidden, status })) return null;
   if (!status) return null;
+
+  const openSettings = (section: 'branding' | 'identity') =>
+    void navigate(`/settings?section=${section}`, {
+      state: { settingsFrom: `${location.pathname}${location.search}` },
+    });
 
   const notNow = () => {
     try {
@@ -93,11 +99,11 @@ export function BrandingSetupPrompt({ enabled }: { enabled: boolean }) {
             <span>{brandingSetupSentence(status.unnamedDomains)}</span>
           </div>
           <div className="setup-notice-actions">
-            <Button size="sm" onClick={() => void navigate('/settings?section=branding')}>
+            <Button size="sm" onClick={() => openSettings('branding')}>
               Set up branding
             </Button>
             {status.unnamedDomains.length > 0 ? (
-              <Button size="sm" variant="outline" onClick={() => void navigate('/settings?section=identity')}>
+              <Button size="sm" variant="outline" onClick={() => openSettings('identity')}>
                 Name organizations
               </Button>
             ) : null}

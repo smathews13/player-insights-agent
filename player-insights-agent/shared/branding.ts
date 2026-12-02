@@ -77,7 +77,7 @@ export function compactBrandName(
 
 /** The settings with blank example questions dropped, as the home page shows them. */
 export function visibleExampleQuestions(settings: Pick<BrandingSettings, 'exampleQuestions'>): string[] {
-  return settings.exampleQuestions.map((question) => question.trim()).filter(Boolean);
+  return [...new Set(settings.exampleQuestions.map((question) => question.trim()).filter(Boolean))];
 }
 
 /**

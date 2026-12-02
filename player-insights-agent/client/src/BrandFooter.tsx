@@ -10,8 +10,8 @@ export function BrandFooter() {
       {settings.footerText ? <span>{settings.footerText}</span> : null}
       {settings.footerLinkUrl ? (
         <a href={settings.footerLinkUrl} target="_blank" rel="noreferrer noopener">
-          {settings.footerLinkLabel || settings.footerLinkUrl}
-          <ExternalLink aria-hidden="true" className="brand-footer-external" />
+          <span className="brand-footer-label">{settings.footerLinkLabel || settings.footerLinkUrl}</span>
+          <ExternalLink aria-hidden="true" size={12} className="brand-footer-external" />
           <span className="sr-only"> (opens in a new tab)</span>
         </a>
       ) : null}

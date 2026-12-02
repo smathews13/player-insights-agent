@@ -3,35 +3,20 @@ import { ImageOff, ImageUp, RotateCcw } from 'lucide-react';
 import { Button, Input, Textarea } from './ui';
 import { PiaBusyButtonContent, PiaLoader } from './PiaLoader';
 import { BrandingSettingsSchema } from '../../shared/branding-schema';
-import {
-  DEFAULT_APP_NAME,
-  DEFAULT_APP_SHORT_NAME,
-  MAX_EXAMPLE_QUESTIONS,
-  type BrandingSettings,
-} from '../../shared/branding';
-import {
-  loadBranding,
-  removeBrandingLogo,
-  saveBranding,
-  uploadBrandingLogo,
-  useBranding,
-  useBrandingLoadState,
-} from './branding';
+import { DEFAULT_APP_NAME, DEFAULT_APP_SHORT_NAME, MAX_EXAMPLE_QUESTIONS } from '../../shared/branding';
+import { loadBranding, useBranding, useBrandingLoadState } from './branding';
+import { BrandingConflictError, removeBrandingLogo, saveBranding, uploadBrandingLogo } from './branding-admin';
 import { BRAND_IMAGE_ACCEPT, brandImageProblem } from './brand-image';
 import type { SettingsSaveState } from './settings-save-state';
+import {
+  changedFields,
+  draftFrom,
+  withSavedChanges,
+  type BrandingDraft as Draft,
+  type BrandingDraftField as TextField,
+} from './branding-draft';
 
 export const BRANDING_SETTINGS_FORM_ID = 'settings-branding-form';
-
-type Draft = Omit<BrandingSettings, 'exampleQuestions'> & { exampleQuestions: string };
-type TextField = keyof Draft;
-
-function draftFrom(settings: BrandingSettings): Draft {
-  return { ...settings, exampleQuestions: settings.exampleQuestions.join('\n') };
-}
-
-function changedFields(draft: Draft, saved: Draft): number {
-  return (Object.keys(saved) as TextField[]).filter((key) => draft[key].trim() !== saved[key].trim()).length;
-}
 
 /**
  * The deployment's own name, logo and words. Administrators only; stored in the
@@ -52,23 +37,33 @@ export function BrandingEditor({
   const load = useBrandingLoadState();
   const saved = useMemo(() => draftFrom(branding.settings), [branding.settings]);
   const [draft, setDraft] = useState<Draft>(saved);
+  const [saving, setSaving] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoOutcome, setLogoOutcome] = useState('');
   const file = useRef<HTMLInputElement>(null);
+  const previousSaved = useRef(saved);
+  const reportDirty = useRef(onDirtyChange);
   const dirty = changedFields(draft, saved);
 
   useEffect(() => {
     if (!load.loaded && !load.error) void loadBranding();
   }, [load.loaded, load.error]);
-  // A save anywhere (another tab, the setup prompt) refreshes an untouched form.
+  // Newly loaded or saved branding (first load, another tab, the setup prompt)
+  // replaces every field the admin has not touched, and keeps the ones they have.
   useEffect(() => {
-    setDraft((current) => (changedFields(current, saved) === 0 || !load.loaded ? saved : current));
-  }, [saved, load.loaded]);
+    const before = previousSaved.current;
+    previousSaved.current = saved;
+    setDraft((current) => withSavedChanges(current, before, saved));
+  }, [saved]);
   useEffect(() => onDirtyChange(load.loaded ? dirty : 0), [dirty, load.loaded, onDirtyChange]);
+  useEffect(() => {
+    reportDirty.current = onDirtyChange;
+  }, [onDirtyChange]);
+  useEffect(() => () => reportDirty.current(0), []);
 
   const field = (key: TextField) => ({
     value: draft[key],
-    disabled: !load.loaded,
+    disabled: !load.loaded || saving,
     onChange: (event: { target: { value: string } }) => {
       setDraft((current) => ({ ...current, [key]: event.target.value }));
       onSaveState({ kind: 'idle' });
@@ -76,6 +71,7 @@ export function BrandingEditor({
   });
 
   const submit = async () => {
+    if (saving) return;
     const parsed = BrandingSettingsSchema.safeParse({
       ...draft,
       exampleQuestions: draft.exampleQuestions
@@ -87,6 +83,7 @@ export function BrandingEditor({
       onSaveState({ kind: 'failed', message: parsed.error.issues[0]?.message ?? 'Check the branding fields.' });
       return;
     }
+    setSaving(true);
     onSaveState({ kind: 'saving' });
     try {
       const document = await saveBranding(branding.revision, parsed.data);
@@ -94,7 +91,18 @@ export function BrandingEditor({
       onDirtyChange(0);
       onSaveState({ kind: 'saved', count: Math.max(1, dirty) });
     } catch (cause) {
-      onSaveState({ kind: 'failed', message: cause instanceof Error ? cause.message : 'Branding was not saved.' });
+      if (cause instanceof BrandingConflictError) {
+        void loadBranding();
+        onSaveState({
+          kind: 'failed',
+          message:
+            'Someone else saved branding meanwhile. Their changes now show where you had not edited; check and Save again.',
+        });
+      } else {
+        onSaveState({ kind: 'failed', message: cause instanceof Error ? cause.message : 'Branding was not saved.' });
+      }
+    } finally {
+      setSaving(false);
     }
   };
 

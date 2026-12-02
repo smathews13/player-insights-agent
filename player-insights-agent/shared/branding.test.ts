@@ -36,6 +36,7 @@ describe('branding settings', () => {
     expect(brandShortName(BrandingSettingsSchema.parse({ appName: 'Acme Insights' }))).toBe('Acme Insights');
     expect(brandShortName(BrandingSettingsSchema.parse({ appName: 'Acme Insights', appShortName: 'AI' }))).toBe('AI');
     expect(visibleExampleQuestions({ exampleQuestions: [' a ', '', '  '] })).toEqual(['a']);
+    expect(visibleExampleQuestions({ exampleQuestions: ['Top titles?', ' Top titles? '] })).toEqual(['Top titles?']);
   });
 
   it('keeps the first three examples of a longer list saved before the limit was three', () => {

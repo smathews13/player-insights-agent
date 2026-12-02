@@ -109,7 +109,8 @@ describe('where branding appears', () => {
 
   it('links the prompt straight to the Branding section and reuses the neutral banner', () => {
     const prompt = readFileSync(new URL('./BrandingSetupPrompt.tsx', import.meta.url), 'utf8');
-    expect(prompt).toContain("navigate('/settings?section=branding')");
+    expect(prompt).toContain("openSettings('branding')");
+    expect(prompt).toContain('settingsFrom:');
     expect(prompt).toContain('className="storage-banner neutral setup-notice"');
     expect(prompt).toContain('busyLabel="Saving"');
   });

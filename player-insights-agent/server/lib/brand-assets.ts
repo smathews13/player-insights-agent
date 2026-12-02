@@ -92,15 +92,18 @@ function epoch(value: unknown): number {
 
 const BRANDING_TTL_MS = 15_000;
 let cachedBranding: { document: BrandingDocument; at: number } | null = null;
+let brandingGeneration = 0;
 
 /** Forget the cached branding. Exported for tests. */
 export function forgetBranding(): void {
   cachedBranding = null;
+  brandingGeneration += 1;
 }
 
 export async function readBranding(store: AdminStore, options: { maxAgeMs?: number } = {}): Promise<BrandingDocument> {
   const maxAge = options.maxAgeMs ?? BRANDING_TTL_MS;
   if (cachedBranding && Date.now() - cachedBranding.at < maxAge) return cachedBranding.document;
+  const generation = brandingGeneration;
   const { rows } = await store.query(
     `SELECT settings, logo_updated_at, revision FROM ${APP_BRANDING_TABLE} WHERE id = $1`,
     [ROW_ID]
@@ -118,7 +121,8 @@ export async function readBranding(store: AdminStore, options: { maxAgeMs?: numb
     logoUrl: logoAt ? brandingLogoUrl(logoAt) : null,
     revision: Number(row?.revision ?? 0) || 0,
   };
-  cachedBranding = { document, at: Date.now() };
+  // A read that started before a save must not cache what the save replaced.
+  if (generation === brandingGeneration) cachedBranding = { document, at: Date.now() };
   return document;
 }
 

@@ -105,9 +105,26 @@ export function useBrandNames(): { appName: string; shortName: string; compactNa
   };
 }
 
+// A read that fails at startup would otherwise leave the whole session on the
+// product defaults until a reload.
+const RETRY_DELAYS_MS = [2_000, 10_000, 30_000];
+let retryAttempt = 0;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleRetry(): void {
+  if (typeof window === 'undefined' || retryTimer || retryAttempt >= RETRY_DELAYS_MS.length) return;
+  const delay = RETRY_DELAYS_MS[retryAttempt];
+  retryAttempt += 1;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    void loadBranding();
+  }, delay);
+}
+
 function failLoad(error: string): null {
   loadState = { loaded: false, error };
   for (const listener of listeners) listener();
+  scheduleRetry();
   return null;
 }
 
@@ -117,64 +134,12 @@ export async function loadBranding(): Promise<BrandingDocument | null> {
     if (!response.ok) return failLoad('Branding could not be read. Nothing can be saved until it loads.');
     const loaded = brandingFromResponse(await response.json());
     if (!loaded) return failLoad('The server answered with branding this page cannot read.');
+    retryAttempt = 0;
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = null;
     publish(loaded);
     return loaded;
   } catch {
     return failLoad('Branding could not be read. Nothing can be saved until it loads.');
   }
-}
-
-async function brandingCall(path: string, init: RequestInit): Promise<BrandingDocument> {
-  const response = await fetch(path, { credentials: 'same-origin', ...init });
-  const body = (await response.json().catch(() => ({}))) as { detail?: unknown };
-  if (!response.ok) {
-    throw new Error(typeof body.detail === 'string' ? body.detail : 'Branding was not saved.');
-  }
-  const saved = brandingFromResponse(body);
-  if (!saved) throw new Error('The server answered with branding this page cannot read.');
-  publish(saved);
-  return saved;
-}
-
-export function saveBranding(revision: number, settings: BrandingSettings): Promise<BrandingDocument> {
-  return brandingCall('/api/admin/branding', {
-    method: 'PUT',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ revision, settings }),
-  });
-}
-
-export function uploadBrandingLogo(file: Blob): Promise<BrandingDocument> {
-  return brandingCall('/api/admin/branding/logo', {
-    method: 'PUT',
-    headers: { 'content-type': 'application/octet-stream' },
-    body: file,
-  });
-}
-
-export function removeBrandingLogo(): Promise<BrandingDocument> {
-  return brandingCall('/api/admin/branding/logo', { method: 'DELETE' });
-}
-
-async function organizationLogoCall(domain: string, init: RequestInit): Promise<void> {
-  const response = await fetch(`/api/admin/organizations/${encodeURIComponent(domain)}/logo`, {
-    credentials: 'same-origin',
-    ...init,
-  });
-  if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { detail?: unknown };
-    throw new Error(typeof body.detail === 'string' ? body.detail : 'The logo was not saved.');
-  }
-}
-
-export function uploadOrganizationLogo(domain: string, file: Blob): Promise<void> {
-  return organizationLogoCall(domain, {
-    method: 'PUT',
-    headers: { 'content-type': 'application/octet-stream' },
-    body: file,
-  });
-}
-
-export function removeOrganizationLogo(domain: string): Promise<void> {
-  return organizationLogoCall(domain, { method: 'DELETE' });
 }

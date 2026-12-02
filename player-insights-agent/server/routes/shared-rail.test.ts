@@ -650,7 +650,7 @@ describe('what the app says about itself at boot', () => {
   it('includes only sanitized organization mappings on /api/identity', async () => {
     process.env.PLAYER_INSIGHTS_ORGANIZATIONS = JSON.stringify([
       { domain: 'acme-games.example', name: 'Acme', monogram: 'AC' },
-      { domain: 'take2.example', name: 'Acme Interactive', monogram: 'AC' },
+      { domain: 'fabrikam.example', name: 'Acme Interactive', monogram: 'AC' },
     ]);
     const app = await startApp(recordingStore().lakebase);
 
@@ -660,7 +660,7 @@ describe('what the app says about itself at boot', () => {
       expect(payload.organizations).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ id: 'domain:acme-games.example', domain: 'acme-games.example', logoKey: 'monogram' }),
-          expect.objectContaining({ id: 'domain:take2.example', domain: 'take2.example', logoKey: 'monogram' }),
+          expect.objectContaining({ id: 'domain:fabrikam.example', domain: 'fabrikam.example', logoKey: 'monogram' }),
         ])
       );
       expect(JSON.stringify(payload.organizations)).not.toMatch(/credential|secret|token|password/i);

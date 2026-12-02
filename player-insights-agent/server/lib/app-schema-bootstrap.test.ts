@@ -25,9 +25,12 @@ describe('Deploy-from-Git schema continuity', () => {
   });
 
   function ownedStores(
-    stores: Record<string, { release?: string | null; conversations?: number; last?: string | null; fails?: boolean }>
+    stores: Record<
+      string,
+      { release?: string | null; releaseBy?: string; conversations?: number; last?: string | null; fails?: boolean }
+    >
   ) {
-    const answer = (text: string): { rows: Record<string, unknown>[] } => {
+    const answer = (text: string, params: unknown[] = []): { rows: Record<string, unknown>[] } => {
       if (text.includes('pg_namespace')) {
         return {
           rows: Object.keys(stores).map((nspname) => ({ nspname, has_decisions: true, has_conversations: true })),
@@ -36,12 +39,14 @@ describe('Deploy-from-Git schema continuity', () => {
       const name = Object.keys(stores).find((schema) => text.includes(`"${schema}".`));
       const store = name ? stores[name] : undefined;
       if (!store || store.fails) throw new Error('relation does not exist');
-      if (text.includes('deployment_decisions')) return { rows: [{ at: store.release ?? null }] };
+      if (text.includes('deployment_decisions')) {
+        return { rows: [{ at: (store.releaseBy ?? 'app boot') === params[1] ? (store.release ?? null) : null }] };
+      }
       return { rows: [{ n: store.conversations ?? 0, at: store.last ?? null }] };
     };
-    return vi.fn((text: string) => {
+    return vi.fn((text: string, params?: unknown[]) => {
       try {
-        return Promise.resolve(answer(text));
+        return Promise.resolve(answer(text, params));
       } catch (error) {
         return Promise.reject(error as Error);
       }
@@ -77,21 +82,41 @@ describe('Deploy-from-Git schema continuity', () => {
     expect(schema).toBe('player_insights_live');
   });
 
-  it('falls back to the store with the latest conversation when no release was recorded', async () => {
+  it('ignores a release record that a Git deploy or an admin wrote, not a bundle release', async () => {
     const schema = await chooseFrom(
       ownedStores({
-        player_insights_agent: { conversations: 0 },
+        player_insights_agent: { release: '2026-12-01T00:00:00Z', releaseBy: 'automatic Git migration' },
+        player_insights_live: { release: '2026-11-01T00:00:00Z', conversations: 80 },
+      })
+    );
+    expect(schema).toBe('player_insights_live');
+  });
+
+  it('falls back to the store holding the most conversations when no release was recorded', async () => {
+    const schema = await chooseFrom(
+      ownedStores({
+        player_insights_agent: { conversations: 2, last: '2026-12-01T00:00:00Z' },
         player_insights_renamed: { conversations: 40, last: '2026-11-20T00:00:00Z' },
       })
     );
     expect(schema).toBe('player_insights_renamed');
   });
 
-  it('still chooses when one store cannot be read', async () => {
+  it('keeps the oldest store when another cannot be read, rather than trusting half the evidence', async () => {
     const schema = await chooseFrom(
       ownedStores({
-        player_insights_agent: { fails: true },
-        player_insights_live: { release: '2026-11-30T00:00:00Z', conversations: 3 },
+        player_insights_agent: { conversations: 5 },
+        player_insights_live: { fails: true },
+      })
+    );
+    expect(schema).toBe('player_insights_agent');
+  });
+
+  it('skips a schema name the app could not address', async () => {
+    const schema = await chooseFrom(
+      ownedStores({
+        'Player-Insights': { release: '2026-12-01T00:00:00Z', conversations: 99 },
+        player_insights_live: { release: '2026-11-01T00:00:00Z', conversations: 3 },
       })
     );
     expect(schema).toBe('player_insights_live');

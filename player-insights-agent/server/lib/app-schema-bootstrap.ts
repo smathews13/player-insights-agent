@@ -11,9 +11,15 @@ interface SchemaProbe {
   query(text: string, params?: unknown[]): Promise<{ rows?: Record<string, unknown>[] }>;
 }
 
-// Kept in step with RELEASE_ENVIRONMENT_DECISION; importing that module here
-// would load the stores before the schema they bind to is chosen.
-const RELEASE_ENVIRONMENT_DECISION = 'release_environment_v1';
+// Kept in step with release-environment.ts; importing it here would load the
+// stores before the schema they bind to is chosen. Only a bundle-release boot
+// records as RELEASE_BOOT_ACTOR: Git-deploy recovery and admin saves sign
+// these rows with other names, so they cannot make a leftover store look live.
+const RELEASE_DECISIONS = ['release_environment_v1', 'release_boot_v1'];
+const RELEASE_BOOT_ACTOR = 'app boot';
+// Unquoted identifiers fold to lower case, so a mixed-case schema would be
+// probed here and then missed by every query the app builds.
+const USABLE_SCHEMA = /^[a-z_][a-z0-9_$]*$/;
 
 interface OwnedStore {
   name: string;
@@ -21,6 +27,7 @@ interface OwnedStore {
   releaseRecordedAt: number;
   lastConversationAt: number;
   conversations: number;
+  unreadable: boolean;
 }
 
 function timestamp(value: unknown): number {
@@ -35,16 +42,24 @@ function quoted(schema: string): string {
 
 async function describeStore(lakebase: SchemaProbe, row: Record<string, unknown>, order: number): Promise<OwnedStore> {
   const name = typeof row.nspname === 'string' ? row.nspname.trim() : '';
-  const store: OwnedStore = { name, order, releaseRecordedAt: 0, lastConversationAt: 0, conversations: 0 };
+  const store: OwnedStore = {
+    name,
+    order,
+    releaseRecordedAt: 0,
+    lastConversationAt: 0,
+    conversations: 0,
+    unreadable: false,
+  };
   if (row.has_decisions === true) {
     try {
       const { rows } = await lakebase.query(
-        `SELECT max(recorded_at) AS at FROM ${quoted(name)}.deployment_decisions WHERE decision = $1`,
-        [RELEASE_ENVIRONMENT_DECISION]
+        `SELECT max(recorded_at) AS at FROM ${quoted(name)}.deployment_decisions
+          WHERE decision = ANY($1::text[]) AND recorded_by = $2`,
+        [RELEASE_DECISIONS, RELEASE_BOOT_ACTOR]
       );
       store.releaseRecordedAt = timestamp(rows?.[0]?.at);
     } catch {
-      store.releaseRecordedAt = 0;
+      store.unreadable = true;
     }
   }
   if (row.has_conversations === true) {
@@ -55,7 +70,7 @@ async function describeStore(lakebase: SchemaProbe, row: Record<string, unknown>
       store.conversations = Number(rows?.[0]?.n ?? 0) || 0;
       store.lastConversationAt = timestamp(rows?.[0]?.at);
     } catch {
-      store.conversations = 0;
+      store.unreadable = true;
     }
   }
   return store;
@@ -64,18 +79,20 @@ async function describeStore(lakebase: SchemaProbe, row: Record<string, unknown>
 /**
  * Choose the live store when the role owns more than one.
  *
- * A bundle release records its runtime configuration in the store it ran
- * against, so the most recent record marks the live one. A store left behind by
- * an earlier fallback or a schema move has no record, or an older one, and is
- * often empty. Without any record, the store with the latest conversation wins,
- * then the oldest.
+ * A bundle release records its boot in the store it ran against, so the most
+ * recent release boot marks the live one. A store left behind by an earlier
+ * fallback or a schema move has no such record, or an older one, and is often
+ * empty. Without any record, the store with the most conversations wins, then
+ * the most recent, then the oldest. If any store could not be read, the
+ * evidence is incomplete and the oldest wins, as it always did.
  */
 function liveStore(stores: OwnedStore[]): OwnedStore | undefined {
+  if (stores.some((store) => store.unreadable)) return [...stores].sort((a, b) => a.order - b.order)[0];
   return [...stores].sort(
     (a, b) =>
       b.releaseRecordedAt - a.releaseRecordedAt ||
-      b.lastConversationAt - a.lastConversationAt ||
       b.conversations - a.conversations ||
+      b.lastConversationAt - a.lastConversationAt ||
       a.order - b.order
   )[0];
 }
@@ -110,7 +127,9 @@ export async function preserveOwnedAppSchema(
       GROUP BY n.oid, n.nspname
       HAVING count(DISTINCT c.relname) FILTER (WHERE c.relname <> 'deployment_decisions') >= 2
       ORDER BY n.oid ASC`);
-    const rows = (result.rows ?? []).filter((row) => typeof row.nspname === 'string' && row.nspname.trim());
+    const rows = (result.rows ?? []).filter(
+      (row) => typeof row.nspname === 'string' && USABLE_SCHEMA.test(row.nspname.trim())
+    );
     const stores =
       rows.length > 1
         ? await Promise.all(rows.map((row, order) => describeStore(lakebase, row, order)))
@@ -120,6 +139,7 @@ export async function preserveOwnedAppSchema(
             releaseRecordedAt: 0,
             lastConversationAt: 0,
             conversations: 0,
+            unreadable: false,
           }));
     const existing = liveStore(stores);
     if (existing) {
@@ -129,8 +149,10 @@ export async function preserveOwnedAppSchema(
         `[lakebase] Deploy from Git preserved the app-owned ${adopted} schema discovered under ` +
           'the unchanged service principal, so stored history and roles remain in use.' +
           (passedOver.length
-            ? ` It holds the latest release record or activity; ${passedOver.join(', ')} ` +
-              `${passedOver.length === 1 ? 'was' : 'were'} left untouched.`
+            ? (stores.some((store) => store.unreadable)
+                ? ' Another owned store could not be read, so the oldest was kept;'
+                : ' It holds the latest release record or activity;') +
+              ` ${passedOver.join(', ')} ${passedOver.length === 1 ? 'was' : 'were'} left untouched.`
             : '')
       );
       return adopted;

@@ -13,10 +13,22 @@
  * stamp, Git deploys must remain identifiable as Git deploys, and durable roles
  * remain the authority after their one-time bootstrap.
  */
-import { decisionSource, type DecisionStore } from './deployment-decisions';
+import { appTable } from '../../shared/app-schema';
+import {
+  DEPLOYMENT_DECISIONS_TABLE_NAME,
+  decisionSource,
+  recordDeploymentDecision,
+  type DecisionStore,
+} from './deployment-decisions';
 import { readVariableScope, recordVariableScope } from './deployment-variables';
 
 export const RELEASE_ENVIRONMENT_DECISION = 'release_environment_v1';
+
+/**
+ * Stamped by every bundle-release boot, and read by Deploy from Git to tell the
+ * live store from a leftover one. Unlike the legacy blob above, it is permanent.
+ */
+export const RELEASE_BOOT_DECISION = 'release_boot_v1';
 
 export const RELEASE_ENVIRONMENT_KEYS = [
   'PLAYER_INSIGHTS_INDEX_REBUILD_JOB_ID',
@@ -35,6 +47,7 @@ export const RELEASE_ENVIRONMENT_KEYS = [
   'PLAYER_INSIGHTS_IDLE_TIMEOUT_MINUTES',
   'PLAYER_INSIGHTS_ADMIN_GROUP',
   'PLAYER_INSIGHTS_CONSUMER_GROUPS',
+  'PLAYER_INSIGHTS_ORGANIZATIONS',
 ] as const;
 
 export type ReleaseEnvironmentKey = (typeof RELEASE_ENVIRONMENT_KEYS)[number];
@@ -101,5 +114,13 @@ export async function recordReleaseEnvironment(
   env: Record<string, string | undefined> = process.env
 ): Promise<boolean> {
   if (decisionSource(env) !== 'release') return false;
-  return recordVariableScope(store, 'release', releaseEnvironmentSnapshot(env), 'release', 'app boot');
+  const saved = await recordVariableScope(store, 'release', releaseEnvironmentSnapshot(env), 'release', 'app boot');
+  await recordDeploymentDecision(
+    store,
+    appTable(DEPLOYMENT_DECISIONS_TABLE_NAME),
+    RELEASE_BOOT_DECISION,
+    JSON.stringify({ buildSha: (env.PLAYER_INSIGHTS_BUILD_SHA ?? '').trim() }),
+    'app boot'
+  );
+  return saved;
 }

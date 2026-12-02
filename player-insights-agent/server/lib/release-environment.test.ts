@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { configurationForSettings } from './release-configuration';
 import {
+  RELEASE_BOOT_DECISION,
   RELEASE_ENVIRONMENT_DECISION,
   recordReleaseEnvironment,
   releaseEnvironmentSnapshot,
@@ -47,6 +48,7 @@ describe('release runtime configuration persistence', () => {
     expect(recorded).not.toHaveProperty('PLAYER_INSIGHTS_TARGET');
     expect(recorded).not.toHaveProperty('PLAYER_INSIGHTS_BUILD_SHA');
     expect(recorded).not.toHaveProperty('PLAYER_INSIGHTS_ADMIN_EMAILS');
+    expect(JSON.parse(decisions.get(RELEASE_BOOT_DECISION) ?? '{}')).toEqual({ buildSha: 'new-build' });
   });
 
   it('hydrates target-neutral Git settings without inventing a table manifest', async () => {
