@@ -3679,7 +3679,6 @@ html[data-theme='dark'] .settings-overlay .settings-page.settings-modal {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin: 8px 0 12px;
 }
 
 .branding-logo-preview {
@@ -3687,7 +3686,7 @@ html[data-theme='dark'] .settings-overlay .settings-page.settings-modal {
   max-width: 200px;
   object-fit: contain;
   border: 1px solid var(--border);
-  border-radius: var(--radius-md, 6px);
+  border-radius: var(--radius-sm);
   padding: 4px;
   background: var(--card);
 }
@@ -3696,7 +3695,6 @@ html[data-theme='dark'] .settings-overlay .settings-page.settings-modal {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 12px;
-  margin-bottom: 12px;
 }
 
 .branding-editor {

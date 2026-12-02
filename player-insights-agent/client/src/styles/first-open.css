@@ -500,11 +500,11 @@
  * rules there are the three this file's two-column grid needs undone.
  */
 
-/* A deployment's own sign-in words, set in Settings → Appearance → Branding. */
+/* A deployment's own sign-in words, set in Settings → Branding. */
 .fo-brand-text {
-  margin: 8px 0 0;
+  margin: 0;
   max-width: 46ch;
   white-space: pre-line;
-  color: var(--muted-foreground);
-  font-size: var(--text-sm);
+  color: var(--ast-text-secondary);
+  font-size: var(--ast-fs-13);
 }

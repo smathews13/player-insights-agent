@@ -11,6 +11,7 @@ import {
   BRAND_IMAGE_TYPES,
   EMPTY_BRANDING,
   MAX_BRAND_IMAGE_BYTES,
+  MAX_EXAMPLE_QUESTIONS,
   brandingLogoUrl,
   type BrandingDocument,
   type BrandingSettings,
@@ -105,7 +106,12 @@ export async function readBranding(store: AdminStore, options: { maxAgeMs?: numb
     [ROW_ID]
   );
   const row = rows[0];
-  const parsed = BrandingSettingsSchema.safeParse(row?.settings ?? {});
+  const stored = (row?.settings ?? {}) as Record<string, unknown>;
+  const parsed = BrandingSettingsSchema.safeParse(
+    Array.isArray(stored.exampleQuestions)
+      ? { ...stored, exampleQuestions: stored.exampleQuestions.slice(0, MAX_EXAMPLE_QUESTIONS) }
+      : stored
+  );
   const logoAt = epoch(row?.logo_updated_at);
   const document: BrandingDocument = {
     settings: parsed.success ? parsed.data : EMPTY_BRANDING,

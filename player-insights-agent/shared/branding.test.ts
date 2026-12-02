@@ -26,7 +26,8 @@ describe('branding settings', () => {
     expect(BrandingSettingsSchema.parse({ footerLinkUrl: ' https://help.example.com/pia ' }).footerLinkUrl).toBe(
       'https://help.example.com/pia'
     );
-    expect(BrandingSettingsSchema.safeParse({ exampleQuestions: Array(7).fill('q') }).success).toBe(false);
+    expect(BrandingSettingsSchema.safeParse({ exampleQuestions: Array(3).fill('q') }).success).toBe(true);
+    expect(BrandingSettingsSchema.safeParse({ exampleQuestions: Array(4).fill('q') }).success).toBe(false);
     expect(BrandingSettingsSchema.safeParse({ appName: 'x'.repeat(61) }).success).toBe(false);
   });
 
@@ -35,6 +36,14 @@ describe('branding settings', () => {
     expect(brandShortName(BrandingSettingsSchema.parse({ appName: 'Acme Insights' }))).toBe('Acme Insights');
     expect(brandShortName(BrandingSettingsSchema.parse({ appName: 'Acme Insights', appShortName: 'AI' }))).toBe('AI');
     expect(visibleExampleQuestions({ exampleQuestions: [' a ', '', '  '] })).toEqual(['a']);
+  });
+
+  it('keeps the first three examples of a longer list saved before the limit was three', () => {
+    const document = brandingFromResponse({
+      settings: { exampleQuestions: ['a', 'b', 'c', 'd', 'e', 'f'] },
+      revision: 2,
+    });
+    expect(document?.settings.exampleQuestions).toEqual(['a', 'b', 'c']);
   });
 
   it('trusts only a same-origin, versioned logo URL from the server', () => {

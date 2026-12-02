@@ -9,7 +9,7 @@
 
 export const DEFAULT_APP_NAME = 'Player Insights Agent';
 export const DEFAULT_APP_SHORT_NAME = 'PIA';
-export const MAX_EXAMPLE_QUESTIONS = 6;
+export const MAX_EXAMPLE_QUESTIONS = 3;
 export const MAX_BRAND_IMAGE_BYTES = 256 * 1024;
 export const BRAND_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 
@@ -100,14 +100,10 @@ export function brandingFromResponse(value: unknown): BrandingDocument | null {
   }
   if (settings.footerLinkUrl && !settings.footerLinkUrl.startsWith('https://')) return null;
   const examples = raw.exampleQuestions ?? [];
-  if (
-    !Array.isArray(examples) ||
-    examples.length > MAX_EXAMPLE_QUESTIONS ||
-    examples.some((example) => typeof example !== 'string' || example.length > 200)
-  ) {
+  if (!Array.isArray(examples) || examples.some((example) => typeof example !== 'string' || example.length > 200)) {
     return null;
   }
-  settings.exampleQuestions = examples as string[];
+  settings.exampleQuestions = (examples as string[]).slice(0, MAX_EXAMPLE_QUESTIONS);
   const logoUrl =
     typeof candidate.logoUrl === 'string' && /^\/api\/branding\/logo\?v=\d{1,16}$/.test(candidate.logoUrl)
       ? candidate.logoUrl

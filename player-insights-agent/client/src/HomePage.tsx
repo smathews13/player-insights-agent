@@ -2806,7 +2806,10 @@ export function HomePage() {
                         type="button"
                         className="ask-hero-example"
                         title={example}
-                        onClick={() => setDraft(example)}
+                        onClick={() => {
+                          setDraft(example);
+                          composerRef.current?.querySelector('textarea')?.focus();
+                        }}
                       >
                         {example}
                       </button>

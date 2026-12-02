@@ -127,6 +127,7 @@ export function OrganizationRow({
                 variant="ghost"
                 size="sm"
                 disabled={busy}
+                title="PNG, JPEG or WebP, up to 256 KB"
                 aria-label={`${row.logoUrl ? 'Replace' : 'Upload'} logo for ${row.domain}`}
                 onClick={() => logoInput.current?.click()}
               >

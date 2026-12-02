@@ -126,7 +126,7 @@ describe('where branding appears', () => {
 
   it('uses the welcome line and example questions on Home, and the sign-in text on the card', () => {
     expect(HOME).toContain("branding.settings.homeWelcome || 'What would you like to understand about your players?'");
-    expect(HOME).toContain('onClick={() => setDraft(example)}');
+    expect(HOME).toMatch(/setDraft\(example\);\s*composerRef\.current\?\.querySelector\('textarea'\)\?\.focus\(\);/);
     expect(HOME).toContain('label={`Ask ${brandName}`}');
     expect(FIRST_OPEN).toContain('<BrandSignInText />');
   });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ImageUp, RotateCcw, Trash2 } from 'lucide-react';
+import { ImageOff, ImageUp, RotateCcw } from 'lucide-react';
 import { Button, Input, Textarea } from './ui';
 import { PiaBusyButtonContent, PiaLoader } from './PiaLoader';
 import { BrandingSettingsSchema } from '../../shared/branding-schema';
@@ -171,7 +171,14 @@ export function BrandingEditor({
               void logo(() => uploadBrandingLogo(chosen), 'Logo saved.');
             }}
           />
-          <Button type="button" variant="outline" size="sm" disabled={logoBusy} onClick={() => file.current?.click()}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={logoBusy}
+            aria-describedby="branding-logo-help"
+            onClick={() => file.current?.click()}
+          >
             <PiaBusyButtonContent
               busy={logoBusy}
               label={branding.logoUrl ? 'Replace logo' : 'Upload logo'}
@@ -185,14 +192,16 @@ export function BrandingEditor({
               variant="ghost"
               size="sm"
               disabled={logoBusy}
-              title="Show the default mark again"
+              title="Remove this logo and show the default mark"
               onClick={() => void logo(() => removeBrandingLogo(), 'Logo removed.')}
             >
-              <Trash2 aria-hidden="true" /> Remove logo
+              <ImageOff aria-hidden="true" /> Remove logo
             </Button>
           ) : null}
         </div>
-        <span className="runtime-control-note">PNG, JPEG or WebP, up to 256 KB. Saved as soon as it is chosen.</span>
+        <span id="branding-logo-help" className="runtime-control-note">
+          PNG, JPEG or WebP, up to 256 KB, that reads on light and dark backgrounds. Saved as soon as it is chosen.
+        </span>
         <p className="admin-list-note admin-list-outcome" role="status" aria-live="polite">
           {logoOutcome}
         </p>
@@ -209,8 +218,15 @@ export function BrandingEditor({
           </label>
           <label className="runtime-field">
             <span className="runtime-field-label">Short name</span>
-            <span className="runtime-control-note">Used where space is tight.</span>
-            <Input {...field('appShortName')} placeholder={DEFAULT_APP_SHORT_NAME} maxLength={12} />
+            <span id="branding-short-name-help" className="runtime-control-note">
+              Used where space is tight.
+            </span>
+            <Input
+              {...field('appShortName')}
+              placeholder={DEFAULT_APP_SHORT_NAME}
+              maxLength={12}
+              aria-describedby="branding-short-name-help"
+            />
           </label>
         </div>
       </section>
@@ -234,10 +250,14 @@ export function BrandingEditor({
           </label>
           <label className="runtime-field">
             <span className="runtime-field-label">Example questions</span>
-            <span className="runtime-control-note">
-              One per line, up to {MAX_EXAMPLE_QUESTIONS}. People can click one to ask it.
+            <span id="branding-examples-help" className="runtime-control-note">
+              One per line, up to {MAX_EXAMPLE_QUESTIONS}. Clicking one puts it in the question box.
             </span>
-            <Textarea {...field('exampleQuestions')} rows={4} />
+            <Textarea
+              {...field('exampleQuestions')}
+              rows={MAX_EXAMPLE_QUESTIONS}
+              aria-describedby="branding-examples-help"
+            />
           </label>
         </div>
       </section>
@@ -261,8 +281,15 @@ export function BrandingEditor({
           </label>
           <label className="runtime-field">
             <span className="runtime-field-label">Link</span>
-            <span className="runtime-control-note">A full https:// address. Opens in a new tab.</span>
-            <Input {...field('footerLinkUrl')} maxLength={500} placeholder="https://" />
+            <span id="branding-link-help" className="runtime-control-note">
+              A full https:// address. Opens in a new tab.
+            </span>
+            <Input
+              {...field('footerLinkUrl')}
+              maxLength={500}
+              placeholder="https://"
+              aria-describedby="branding-link-help"
+            />
           </label>
         </div>
       </section>
