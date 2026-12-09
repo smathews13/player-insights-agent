@@ -5,6 +5,7 @@ import { recordReleaseEnvironment, restoreReleaseEnvironment } from './lib/relea
 import { recordIdentityCarryover, restoreIdentityCarryover } from './lib/identity-carryover';
 import { requestLatencyShutdown } from './lib/request-latency-shutdown';
 import { registerStaticDelivery } from './lib/static-delivery';
+import { registerUsageTracking } from './lib/usage-tracking';
 import { readMlflowTokenEvidence } from './lib/mlflow-token-evidence';
 import { guardCancelledStreamCrashes } from './lib/stream-crash-guard';
 import { describeUserApiScopes } from './lib/scope-announcement';
@@ -306,6 +307,8 @@ createApp({
     // the frontend delivery layer now so it serves immutable Vite assets first,
     // leaves app-shell HTML revalidating, and wraps neither existing APIs nor
     // the protected PDF/stream routes above.
+    // Usage tracking (dbdemos-tracker): one event per page opened, never for API calls. See usage-tracking.ts.
+    appkit.server.extend(registerUsageTracking);
     appkit.server.extend(registerStaticDelivery);
     // Last, because Express only reaches an error handler that sits after the
     // route that failed. Handlers that throw are caught by
