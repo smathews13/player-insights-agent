@@ -30,8 +30,15 @@ export function usageTrackingMode(env: NodeJS.ProcessEnv = process.env): UsageTr
   return 'switch';
 }
 
+/** The address with whitespace, invisible (zero-width, BOM) and control characters removed, lower case. */
+export function cleanEmail(email: string | null | undefined): string {
+  return typeof email === 'string'
+    ? email.replace(/[\s\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202f\u2060\ufeff]/g, '').toLowerCase()
+    : '';
+}
+
 export function isDatabricksEmail(email: string | null | undefined): boolean {
-  return typeof email === 'string' && email.trim().toLowerCase().endsWith('@example.com');
+  return /^[^@]+@databricks\.com$/.test(cleanEmail(email));
 }
 
 export async function readUsageTrackingSwitch(

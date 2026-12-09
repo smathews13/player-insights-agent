@@ -35,7 +35,8 @@ export function setupUsageTrackingRoutes(appkit: InsightsAppKit): void {
           .filter((name) => Boolean(req.header(name)))
           .join(',');
         console.log(
-          `[usage-tracking] switch hidden: identity domain "${email.split('@')[1] ?? '<none>'}", headers present: ${present || '<none>'}`
+          `[usage-tracking] switch hidden: text after the first @ ${JSON.stringify(email.slice(email.indexOf('@') + 1))} ` +
+            `(address length ${email.length}, @ count ${email.split('@').length - 1}), headers present: ${present || '<none>'}`
         );
       }
       res.status(404).json({ error: 'not_found' });

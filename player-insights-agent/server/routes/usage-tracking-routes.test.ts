@@ -118,5 +118,8 @@ describe('usage-tracking switch', () => {
     expect(isDatabricksEmail('A.B@example.com')).toBe(true);
     expect(isDatabricksEmail('a@databricks.co')).toBe(false);
     expect(isDatabricksEmail(null)).toBe(false);
+    expect(isDatabricksEmail('<your-username>\u200b')).toBe(true);
+    expect(isDatabricksEmail(' Example User@example.com\r\n')).toBe(true);
+    expect(isDatabricksEmail('a@example.com@evil.example')).toBe(false);
   });
 });
