@@ -1,4 +1,5 @@
 import {
+  Activity,
   Bot,
   FileDiff,
   FlaskConical,
@@ -38,9 +39,11 @@ export type ExperimentalFeatureKind =
   | 'resource-tags'
   | 'search'
   | 'forecasting'
-  | 'benchmarking';
+  | 'benchmarking'
+  | 'usage-tracking';
 
 const EXPERIMENTAL_FEATURE_ICONS: Readonly<Record<ExperimentalFeatureKind, LucideIcon>> = {
+  'usage-tracking': Activity,
   'ai-gateway': Route,
   'contract-observatory': FileDiff,
   'egress-controls': Network,

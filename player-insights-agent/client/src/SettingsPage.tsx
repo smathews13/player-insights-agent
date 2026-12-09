@@ -9,6 +9,7 @@ import { SearchStatusLine } from './SearchStatusLine';
 import { ModelUpdateDialog, ModelUpdateLine } from './ModelUpdateParts';
 import { fetchModelUpdateOverview, turningOnRunsUpdate, type ModelUpdateOverview } from './model-update-api';
 import { ResourceTagsPanel } from './ResourceTagsPanel';
+import { UsageTrackingRow } from './UsageTrackingSwitch';
 import {
   NO_EXPERIMENTS,
   showsBenchmarkLab,
@@ -685,6 +686,8 @@ export function SettingsPage({
                         </div>
                       </td>
                     </tr>
+                    {/* Only @example.com accounts see this row: the server 404s it for everyone else. */}
+                    <UsageTrackingRow />
                   </tbody>
                 </table>
                 <BenchmarkSettingsPanel

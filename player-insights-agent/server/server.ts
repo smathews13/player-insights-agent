@@ -104,6 +104,8 @@ createApp({
       { startModelUpdatePoller },
       { bootstrapSeedRoles, isAdminRoute },
       { respondToHandlerFailures },
+      { setupUsageTrackingRoutes },
+      { registerUsageTracking },
     ] = await Promise.all([
       import('./routes/insights-routes'),
       import('./routes/settings-routes'),
@@ -144,6 +146,10 @@ createApp({
       import('./lib/model-update'),
       import('./lib/admin-roles'),
       import('./lib/handler-failures'),
+      // Loaded here with the other routes: after preserveOwnedAppSchema (their SQL captures APP_SCHEMA) and before
+      // anything is registered, so the route is not added after AppKit's own handlers.
+      import('./routes/usage-tracking-routes'),
+      import('./lib/usage-tracking'),
     ]);
     // Assigned before AppKit can listen. The route closure reads the promise only
     // when an admin request arrives, so health, static assets and consumer routes
@@ -252,9 +258,7 @@ createApp({
     // Under `/api/admin`, so the admin gate above already covers it.
     setupOrganizationRoutes(appkit);
     setupBrandingRoutes(appkit);
-    // The usage-tracking switch, for @example.com accounts only (404 for anyone else). Imported here, not at the
-    // top: it reads stored settings, whose SQL captures APP_SCHEMA, so it must load after preserveOwnedAppSchema.
-    const { setupUsageTrackingRoutes } = await import('./routes/usage-tracking-routes');
+    // The usage-tracking switch, for @example.com accounts only (404 for anyone else).
     setupUsageTrackingRoutes(appkit);
     // After the insights routes for the same reason as the two above: the admin
     // guard is registered in there, and Express applies middleware to what is
@@ -311,7 +315,6 @@ createApp({
     // leaves app-shell HTML revalidating, and wraps neither existing APIs nor
     // the protected PDF/stream routes above.
     // Usage tracking (dbdemos-tracker): one event per page opened, never for API calls. See usage-tracking.ts.
-    const { registerUsageTracking } = await import('./lib/usage-tracking');
     appkit.server.extend((app) => registerUsageTracking(app, appkit));
     appkit.server.extend(registerStaticDelivery);
     // Last, because Express only reaches an error handler that sits after the

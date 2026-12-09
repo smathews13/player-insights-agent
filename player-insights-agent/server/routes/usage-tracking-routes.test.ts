@@ -33,7 +33,7 @@ function mount() {
   };
   const appkit = { lakebase: {}, server: { extend: (register: (target: typeof app) => void) => register(app) } };
   setupUsageTrackingRoutes(appkit as unknown as InsightsAppKit);
-  return async (method: string, body?: unknown) => {
+  return async (method: string, body?: unknown, headers: Record<string, string> = {}) => {
     let status = 200;
     let json: unknown;
     const res = {
@@ -46,7 +46,10 @@ function mount() {
         return res;
       },
     };
-    await handlers.get(`${method} /api/usage-tracking`)!({ body }, res);
+    await handlers.get(`${method} /api/usage-tracking`)!(
+      { body, header: (name: string) => headers[name.toLowerCase()] },
+      res
+    );
     return { status, body: json as Record<string, unknown> };
   };
 }
@@ -70,6 +73,17 @@ describe('usage-tracking switch', () => {
       expect((await call('PUT', { enabled: true })).status).toBe(404);
     }
     expect(rows.size).toBe(0);
+  });
+
+  it('falls back to the forwarded username when the email header is missing', async () => {
+    who.email = '';
+    const call = mount();
+    expect(
+      (await call('GET', undefined, { 'x-forwarded-preferred-username': '<your-username>' })).status
+    ).toBe(200);
+    expect((await call('GET', undefined, { 'x-forwarded-preferred-username': 'analyst@fabrikam.example' })).status).toBe(
+      404
+    );
   });
 
   it('starts off, and a Databricks user can turn it on and off', async () => {

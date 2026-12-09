@@ -271,10 +271,20 @@
   color: var(--db-slate-icon);
 }
 
-.account-menu-group:not(.account-menu-leave) > :is(button, a) > :last-child {
+/* The trailing chevron of a row such as Report feedback. Only an icon: a row that ends in its label (Saved
+   preferences) must keep the label at full width, not squeeze it into 14px. */
+.account-menu-group:not(.account-menu-leave) > :is(button, a) > svg:last-child:not(:first-child) {
   width: 14px;
   height: 14px;
   margin-left: auto;
+  flex: none;
+  color: var(--db-slate-icon);
+}
+
+/* A row's leading icon (Saved preferences and similar), sized like the feedback submenu's icons. */
+.account-menu-group:not(.account-menu-leave) > :is(button, a) > svg:first-child {
+  width: 15px;
+  height: 15px;
   flex: none;
   color: var(--db-slate-icon);
 }

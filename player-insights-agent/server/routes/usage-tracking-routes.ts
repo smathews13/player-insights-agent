@@ -17,6 +17,7 @@ import {
 export function setupUsageTrackingRoutes(appkit: InsightsAppKit): void {
   const store = appkit;
 
+  let lastHiddenLog = 0;
   function databricksUser(req: Request, res: Response): string | null {
     let email = '';
     try {
@@ -24,7 +25,19 @@ export function setupUsageTrackingRoutes(appkit: InsightsAppKit): void {
     } catch {
       email = '';
     }
+    // Apps also forwards the signed-in user's name; for a person it is their email address.
+    if (!email) email = (req.header('x-forwarded-preferred-username') ?? '').trim().toLowerCase();
     if (!isDatabricksEmail(email)) {
+      // Once a minute at most, and only which identity headers arrived and the email's domain: never an address.
+      if (Date.now() - lastHiddenLog > 60_000) {
+        lastHiddenLog = Date.now();
+        const present = ['x-forwarded-email', 'x-forwarded-preferred-username', 'x-forwarded-user']
+          .filter((name) => Boolean(req.header(name)))
+          .join(',');
+        console.log(
+          `[usage-tracking] switch hidden: identity domain "${email.split('@')[1] ?? '<none>'}", headers present: ${present || '<none>'}`
+        );
+      }
       res.status(404).json({ error: 'not_found' });
       return null;
     }
