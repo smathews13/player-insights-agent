@@ -146,8 +146,10 @@ function main() {
     if (envValue(appYaml, 'PLAYER_INSIGHTS_SHARED_CONVERSATION_RAIL') !== 'false') {
       fail(findings, 'committed app.yaml does not keep the shared conversation rail disabled');
     }
-    if (envValue(appYaml, 'DBDEMOS_TRACKER_DISABLED') !== '1') {
-      fail(findings, 'committed app.yaml does not keep usage tracking off (DBDEMOS_TRACKER_DISABLED=1)');
+    // Usage tracking stays off in a committed build: unset (the Databricks-only switch decides, and starts off)
+    // or '1'. A committed '0' would turn it on in every customer's Deploy from Git.
+    if (!['', '1'].includes(envValue(appYaml, 'DBDEMOS_TRACKER_DISABLED') ?? '')) {
+      fail(findings, 'committed app.yaml turns usage tracking on (DBDEMOS_TRACKER_DISABLED must be unset or 1)');
     }
     if (JSON.stringify(scopes) !== JSON.stringify(GIT_DEPLOY_SCOPES)) {
       fail(findings, `committed app.yaml has the wrong Git-deploy scope contract: ${scopes.join(',')}`);

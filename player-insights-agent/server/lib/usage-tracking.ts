@@ -1,16 +1,62 @@
 import { createHash } from 'node:crypto';
 import type { Application, NextFunction, Request, Response } from 'express';
 import { workspaceIdFromAppUrl } from './app-metadata';
+import { readStoredSettings, STORED_SETTINGS_TTL_MS, writeStoredSetting } from './app-settings';
+import type { LakebaseReader } from './lakebase-store';
 
 /**
  * Usage tracking with dbdemos-tracker (https://github.com/databricks-field-eng/dbdemos-tracker), so the owners can
  * show how much the app is used. One APP-VIEW event per page a person opens, never for the app's own API calls,
  * streams, polling or assets. The email goes out only for @example.com users, as a SHA-256 hash; anyone else
- * is an anonymous view. Fire-and-forget: never awaited, 2 s timeout, errors ignored. Off when
- * DBDEMOS_TRACKER_DISABLED=1, and outside production (tests and local dev send nothing).
+ * is an anonymous view. Fire-and-forget: never awaited, 2 s timeout, errors ignored. Production only.
+ *
+ * OFF unless turned on. DBDEMOS_TRACKER_DISABLED=1 forces it off and =0 forces it on (a Databricks demo release);
+ * unset, the deployment's switch decides, and the switch starts off. Only a person signed in with a
+ * @example.com account can see or change the switch (routes/usage-tracking-routes.ts), so a customer
+ * deployment sends nothing unless Databricks staff turn it on there.
  */
 export const DBDEMOS_DEMO_NAME = 'player-insights-agent-1099';
 const DBDEMOS_ENDPOINT = 'https://ppxrzfxige.execute-api.us-west-2.amazonaws.com/v1/analytics';
+/** The deployment_settings row that holds the switch ('on' or 'off'). Not a resource the Settings page lists. */
+export const USAGE_TRACKING_SETTING_ID = 'usage-tracking';
+
+export type UsageTrackingMode = 'forced-off' | 'forced-on' | 'switch';
+
+/** What the environment says: forced off, forced on, or left to the switch. */
+export function usageTrackingMode(env: NodeJS.ProcessEnv = process.env): UsageTrackingMode {
+  const value = (env.DBDEMOS_TRACKER_DISABLED ?? '').trim();
+  if (value === '1') return 'forced-off';
+  if (value === '0') return 'forced-on';
+  return 'switch';
+}
+
+export function isDatabricksEmail(email: string | null | undefined): boolean {
+  return typeof email === 'string' && email.trim().toLowerCase().endsWith('@example.com');
+}
+
+export async function readUsageTrackingSwitch(
+  store: LakebaseReader
+): Promise<{ on: boolean; updatedBy: string; updatedAt: string }> {
+  const row = (await readStoredSettings(store, { maxAgeMs: STORED_SETTINGS_TTL_MS })).get(USAGE_TRACKING_SETTING_ID);
+  return { on: row?.value === 'on', updatedBy: row?.updatedBy ?? '', updatedAt: row?.updatedAt ?? '' };
+}
+
+export async function writeUsageTrackingSwitch(store: LakebaseReader, on: boolean, actor: string): Promise<void> {
+  await writeStoredSetting(store, {
+    resourceId: USAGE_TRACKING_SETTING_ID,
+    value: on ? 'on' : 'off',
+    intent: 'active',
+    note: 'dbdemos-tracker page-view reporting; changed by a Databricks user',
+    updatedBy: actor,
+  });
+}
+
+/** Whether a page view should be reported now. A switch that cannot be read counts as off. */
+export async function usageTrackingEnabled(store: LakebaseReader): Promise<boolean> {
+  const mode = usageTrackingMode();
+  if (mode !== 'switch') return mode === 'forced-on';
+  return (await readUsageTrackingSwitch(store).catch(() => ({ on: false }))).on;
+}
 
 /** A page someone opens: a browser document request, not an API call, a stream or an asset. */
 function isPageView(req: Request): boolean {
@@ -50,15 +96,20 @@ export function trackView(req: Request, appPath: string, orgId: string): void {
   }
 }
 
-/** Registers the page-view tracker. Production only; does nothing to the response. */
-export function registerUsageTracking(app: Application): void {
-  if (process.env.NODE_ENV !== 'production' || process.env.DBDEMOS_TRACKER_DISABLED === '1') return;
+/** Registers the page-view tracker. Production only; does nothing to the response and never waits on anything. */
+export function registerUsageTracking(app: Application, store: LakebaseReader): void {
+  if (process.env.NODE_ENV !== 'production' || usageTrackingMode() === 'forced-off') return;
   app.use((req: Request, _res: Response, next: NextFunction) => {
     try {
       if (isPageView(req)) {
         // The workspace id is in the app's own host name (<app>-<workspace id>.<cloud>.databricksapps.com).
         const host = req.header('x-forwarded-host') ?? req.header('host') ?? '';
-        trackView(req, req.path, workspaceIdFromAppUrl(`https://${host}`));
+        const path = req.path;
+        void usageTrackingEnabled(store)
+          .then((on) => {
+            if (on) trackView(req, path, workspaceIdFromAppUrl(`https://${host}`));
+          })
+          .catch(() => undefined);
       }
     } catch {
       // Tracking never affects the page.

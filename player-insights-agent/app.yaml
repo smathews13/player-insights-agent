@@ -253,12 +253,12 @@ env:
   # outside production too.
   # Usage tracking (dbdemos-tracker, see "Data collection" in the README): one
   # anonymous view event per page opened, with a hashed email for @example.com
-  # users only. OFF in what this repository publishes, so a customer's Deploy from
-  # Git sends nothing outside its workspace. bundle/app-release.sh turns it on
-  # ('0') only for a target that sets var.usage_tracking to "true" (the Databricks
-  # demo). The committed build must keep '1'; check-deploy-artifact.mjs enforces it.
-  - name: DBDEMOS_TRACKER_DISABLED
-    value: '1'
+  # users only. OFF unless turned on: with DBDEMOS_TRACKER_DISABLED unset (as here),
+  # the account-menu switch decides, it starts off, and only a person signed in with
+  # a @example.com account can see or change it. Add DBDEMOS_TRACKER_DISABLED
+  # '1' to force it off. bundle/app-release.sh sets '0' (forced on) only for a
+  # target with var.usage_tracking "true". check-deploy-artifact.mjs rejects a
+  # committed '0'.
   - name: ENFORCE_IDENTITY_READINESS
     value: ''
   # Whether the logged model requires signed-in-user execution. Empty or any

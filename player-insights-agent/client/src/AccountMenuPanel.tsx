@@ -20,6 +20,7 @@ import type { RoleState } from './role';
 import { Popover, PopoverContent, PopoverTrigger } from './ui';
 import { canonicalIdentityEmail, identityDisplayName } from './user-identity';
 import { useBrandNames } from './branding';
+import { UsageTrackingSwitch } from './UsageTrackingSwitch';
 
 type FeedbackItem = HTMLAnchorElement;
 const SIGN_OUT_END_WAIT_MS = 1_500;
@@ -335,6 +336,8 @@ export function AccountMenuPanel({
           </button>
         </div>
       ) : null}
+      {/* Renders only for @example.com accounts: the server 404s the switch for everyone else. */}
+      <UsageTrackingSwitch />
       <div className="account-menu-group account-menu-leave">
         <a href="/api/account/apps">
           <BrandIcon product="apps" size={14} />
