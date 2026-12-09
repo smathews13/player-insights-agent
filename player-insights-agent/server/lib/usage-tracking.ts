@@ -37,6 +37,7 @@ export function cleanEmail(email: string | null | undefined): string {
     : '';
 }
 
+/** Written as a regex with an escaped dot so the public mirror's '@example.com' rewrite leaves it alone. */
 export function isDatabricksEmail(email: string | null | undefined): boolean {
   return /^[^@]+@databricks\.com$/.test(cleanEmail(email));
 }
@@ -90,7 +91,9 @@ export function trackView(req: Request, appPath: string, orgId: string): void {
       app_path: appPath,
     };
     const email = req.headers['x-forwarded-email'];
-    if (typeof email === 'string' && email.endsWith('@example.com'))
+    // isDatabricksEmail, not endsWith('@example.com'): the public mirror rewrites that literal to
+    // '@example.com' (mirror/publish-rewrite.pl), which is what hid the switch and dropped the hash in public builds.
+    if (typeof email === 'string' && isDatabricksEmail(email))
       body.user_hash = createHash('sha256').update(email).digest('hex');
     fetch(DBDEMOS_ENDPOINT, {
       method: 'POST',

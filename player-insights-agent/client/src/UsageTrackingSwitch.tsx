@@ -54,7 +54,7 @@ export function UsageTrackingRow() {
     ? `Set by this deployment (DBDEMOS_TRACKER_DISABLED=${state.mode === 'forced-off' ? '1' : '0'}).`
     : failed
       ? 'Not saved. Try again.'
-      : 'Reports one anonymous view per page opened to dbdemos-tracker, for Buildpad usage. Only @example.com accounts see this row.';
+      : 'Reports one anonymous view per page opened to dbdemos-tracker, for Buildpad usage. Only Databricks employees (databricks.com accounts) see this row.';
 
   return (
     <tr>
