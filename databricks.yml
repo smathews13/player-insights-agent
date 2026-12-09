@@ -254,6 +254,13 @@ variables:
       "false". Only "true" enables shared reads; deleting, asking, and uploading
       remain owner-scoped.
     default: "false"
+  usage_tracking:
+    description: >-
+      Whether the app reports page views to dbdemos-tracker (see "Data
+      collection" in the README). Defaults to "false", which keeps
+      DBDEMOS_TRACKER_DISABLED=1. Only "true" turns it on; set it only for a
+      Databricks-run demo target, never for a customer deployment.
+    default: "false"
   admin_emails:
     description: >-
       REQUIRED. Comma-separated app administrator email addresses. Set this only

@@ -354,6 +354,8 @@ fi
 # databricks.yml still stops the release. Telling those two apart is the point
 # of putting it in the bundle at all.
 SHARED_RAIL="$(bundle_var_or_empty shared_conversation_rail)"
+# Usage tracking is off unless the target says "true" (the Databricks demo only).
+USAGE_TRACKING="$(bundle_var_or_empty usage_tracking)"
 ADMIN_GROUP="$(bundle_var_or_empty app_admin_group)"
 ENGINEER_GROUP="$(bundle_var_or_empty app_engineer_group)"
 EXEC_GROUP="$(bundle_var_or_empty app_exec_group)"
@@ -616,6 +618,7 @@ step "Building the dependency-free deploy tree"
      PLAYER_INSIGHTS_EXPERIMENT_PATH="$EXPERIMENT_PATH" \
      PLAYER_INSIGHTS_INDEX_REBUILD_JOB_ID="$INDEX_REBUILD_JOB_ID" \
      PLAYER_INSIGHTS_SHARED_CONVERSATION_RAIL="$SHARED_RAIL" \
+     PLAYER_INSIGHTS_USAGE_TRACKING="$USAGE_TRACKING" \
      PLAYER_INSIGHTS_ADMIN_GROUP="$ADMIN_GROUP" \
      PLAYER_INSIGHTS_CONSUMER_GROUPS="$CONSUMER_GROUPS" \
      PLAYER_INSIGHTS_SUPER_ADMIN_GROUP="$SUPER_ADMIN_GROUP" \

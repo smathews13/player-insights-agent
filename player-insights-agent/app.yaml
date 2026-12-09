@@ -251,6 +251,14 @@ env:
   # service principal. Empty means enforce in production and skip in development
   # and tests. Set "false" to disable the serving probe; set "true" to require it
   # outside production too.
+  # Usage tracking (dbdemos-tracker, see "Data collection" in the README): one
+  # anonymous view event per page opened, with a hashed email for @example.com
+  # users only. OFF in what this repository publishes, so a customer's Deploy from
+  # Git sends nothing outside its workspace. bundle/app-release.sh turns it on
+  # ('0') only for a target that sets var.usage_tracking to "true" (the Databricks
+  # demo). The committed build must keep '1'; check-deploy-artifact.mjs enforces it.
+  - name: DBDEMOS_TRACKER_DISABLED
+    value: '1'
   - name: ENFORCE_IDENTITY_READINESS
     value: ''
   # Whether the logged model requires signed-in-user execution. Empty or any

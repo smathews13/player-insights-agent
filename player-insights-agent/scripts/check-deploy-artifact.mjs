@@ -146,6 +146,9 @@ function main() {
     if (envValue(appYaml, 'PLAYER_INSIGHTS_SHARED_CONVERSATION_RAIL') !== 'false') {
       fail(findings, 'committed app.yaml does not keep the shared conversation rail disabled');
     }
+    if (envValue(appYaml, 'DBDEMOS_TRACKER_DISABLED') !== '1') {
+      fail(findings, 'committed app.yaml does not keep usage tracking off (DBDEMOS_TRACKER_DISABLED=1)');
+    }
     if (JSON.stringify(scopes) !== JSON.stringify(GIT_DEPLOY_SCOPES)) {
       fail(findings, `committed app.yaml has the wrong Git-deploy scope contract: ${scopes.join(',')}`);
     }
