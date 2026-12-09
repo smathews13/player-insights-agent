@@ -5,8 +5,6 @@ import { recordReleaseEnvironment, restoreReleaseEnvironment } from './lib/relea
 import { recordIdentityCarryover, restoreIdentityCarryover } from './lib/identity-carryover';
 import { requestLatencyShutdown } from './lib/request-latency-shutdown';
 import { registerStaticDelivery } from './lib/static-delivery';
-import { registerUsageTracking } from './lib/usage-tracking';
-import { setupUsageTrackingRoutes } from './routes/usage-tracking-routes';
 import { readMlflowTokenEvidence } from './lib/mlflow-token-evidence';
 import { guardCancelledStreamCrashes } from './lib/stream-crash-guard';
 import { describeUserApiScopes } from './lib/scope-announcement';
@@ -254,7 +252,9 @@ createApp({
     // Under `/api/admin`, so the admin gate above already covers it.
     setupOrganizationRoutes(appkit);
     setupBrandingRoutes(appkit);
-    // The usage-tracking switch, for @example.com accounts only (404 for anyone else).
+    // The usage-tracking switch, for @example.com accounts only (404 for anyone else). Imported here, not at the
+    // top: it reads stored settings, whose SQL captures APP_SCHEMA, so it must load after preserveOwnedAppSchema.
+    const { setupUsageTrackingRoutes } = await import('./routes/usage-tracking-routes');
     setupUsageTrackingRoutes(appkit);
     // After the insights routes for the same reason as the two above: the admin
     // guard is registered in there, and Express applies middleware to what is
@@ -311,6 +311,7 @@ createApp({
     // leaves app-shell HTML revalidating, and wraps neither existing APIs nor
     // the protected PDF/stream routes above.
     // Usage tracking (dbdemos-tracker): one event per page opened, never for API calls. See usage-tracking.ts.
+    const { registerUsageTracking } = await import('./lib/usage-tracking');
     appkit.server.extend((app) => registerUsageTracking(app, appkit));
     appkit.server.extend(registerStaticDelivery);
     // Last, because Express only reaches an error handler that sits after the

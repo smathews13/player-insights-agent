@@ -60,6 +60,18 @@ describe('deployment config is not runtime role authority', () => {
   });
 });
 
+describe('modules that capture APP_SCHEMA load after the owned schema is resolved', () => {
+  it('imports no route module and no settings or roles module at the top of server.ts', () => {
+    const source = serverSourceWithoutComments();
+    const staticImports = [...source.matchAll(/^import [^;]+ from '([^']+)';/gm)].map((m) => m[1]);
+    // A static import binds APP_SCHEMA to the authored default before preserveOwnedAppSchema runs. On a Git
+    // deploy that read the empty default schema: no roles, so every administrator became a consumer.
+    expect(staticImports.filter((path) => path.startsWith('./routes/'))).toEqual([]);
+    for (const path of ['./lib/app-settings', './lib/admin-roles', './lib/usage-tracking'])
+      expect(staticImports).not.toContain(path);
+  });
+});
+
 describe('source-only deployment configuration', () => {
   it('restores release values before route imports and records releases after migrations', () => {
     const source = serverSourceWithoutComments();
