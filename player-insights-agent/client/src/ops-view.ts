@@ -471,12 +471,10 @@ export function questionCostCardView(payload: OpsCostPayload, unit: CostBudgetUn
     summary.partial ||
     appSpendFigure(payload).completeness === 'partial' ||
     payload.tiles.some((tile) => isPartialFoundation(tile));
-  // The all-in figure is mostly hourly charges that accrue with no questions at
-  // all, so it leads only when no per-question amount was measured.
   const allInLine =
     loaded === null
       ? ''
-      : `All-in, including always-on costs: ${fullCostIncomplete ? 'at least ' : ''}${costAmount(
+      : `All-in, including always-on costs: ${fullCostIncomplete ? '~' : ''}${costAmount(
           loaded,
           payload.currency,
           unit

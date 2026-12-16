@@ -167,7 +167,7 @@ describe('Cost component accuracy presentation', () => {
     const base = tile({ id: 'foundation-model', amount: 0.4 });
     const undercount = { ...base, pricing: { ...base.pricing!, match: 'partial' as const } };
     const view = questionCostCardView(payload([serving, undercount, tile({ id: 'sql-warehouse', amount: 0.2 })]));
-    expect(view.secondaryMetric).toMatch(/always-on costs: at least /);
+    expect(view.secondaryMetric).toMatch(/always-on costs: ~\d/);
   });
 
   it('keeps a plain figure when every app cost is fully measured', () => {
@@ -175,14 +175,14 @@ describe('Cost component accuracy presentation', () => {
     const view = questionCostCardView(
       payload([serving, tile({ id: 'foundation-model', amount: 0.4 }), tile({ id: 'sql-warehouse', amount: 0.2 })])
     );
-    expect(view.secondaryMetric).not.toMatch(/at least/);
+    expect(view.secondaryMetric).toMatch(/always-on costs: \d/);
   });
 
   it('marks the full cost per question as a lower bound when an app cost is unmeasured', () => {
     const serving = tile({ id: 'serving-endpoint', amount: 64, marginalAmount: 0.2 });
     const unmeasured = tile({ id: 'sql-warehouse', amount: null });
     const view = questionCostCardView(payload([serving, tile({ id: 'foundation-model', amount: 0.4 }), unmeasured]));
-    expect(view.secondaryMetric).toMatch(/always-on costs: at least /);
+    expect(view.secondaryMetric).toMatch(/always-on costs: ~\d/);
     expect(view.detail).toContain('lower bound');
   });
 

@@ -429,8 +429,10 @@ export function CostSpendSummary({ payload, unit }: { payload: OpsCostPayload; u
   const savedBudget = costBudgetValue(api.saved.total, unit);
   const amount = (figure: typeof current, fallbackLabel = 'Unavailable') => {
     const value = unit === 'USD' ? figure?.amount : figure?.dbus;
-    if (typeof value !== 'number' || !Number.isFinite(value)) return fallbackLabel;
-    return `${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${unit}`;
+    if (!figure) return fallbackLabel;
+    if (typeof value !== 'number' || !Number.isFinite(value)) return 'Unavailable';
+    const prefix = figure.completeness === 'partial' ? '~' : '';
+    return `${prefix}${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${unit}`;
   };
   const dates = (figure: typeof current, fallbackFrom: string, fallbackThrough: string) => ({
     from: figure?.sourceFrom || fallbackFrom,

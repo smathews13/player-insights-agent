@@ -1772,7 +1772,29 @@ describe('the cost block', () => {
     expect(summary.match(/class="ast-pill ast-pill--neutral date-badge"/g)).toHaveLength(4);
     expect(summary.match(/date-range-separator/g)).toHaveLength(2);
     expect(summary).not.toContain('Estimated paid attributable spend');
+    expect(summary).not.toContain('~');
     expect(markup).not.toContain('Spent this calendar month');
+  });
+
+  it('prefixes only partial spend figures with a tilde in either unit', () => {
+    const partial = {
+      amount: 12.5,
+      dbus: 25,
+      currency: 'USD',
+      sourceFrom: '2026-09-01',
+      sourceThrough: '2026-09-02',
+      completeness: 'partial' as const,
+      estimated: true,
+    };
+    const payload = cost({
+      appSpend: { lifetime: partial, currentMonth: { ...partial, amount: null, dbus: 0 } },
+    });
+    const figures = (unit: 'USD' | 'DBU') => {
+      const markup = markupOf(<CostBody block={block(payload)} unit={unit} />);
+      return Array.from(markup.matchAll(/class="ops-cost-summary-value ast-num">([^<]+)/g), (match) => match[1]);
+    };
+    expect(figures('USD')).toEqual(['~12.50 USD', 'Unavailable']);
+    expect(figures('DBU')).toEqual(['~25.00 DBU', '~0.00 DBU']);
   });
 
   it('keeps the month reconciliation out of the spend summary', () => {
