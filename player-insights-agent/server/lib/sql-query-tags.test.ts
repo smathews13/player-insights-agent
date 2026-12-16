@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { SQL_QUERY_TAG_LIMIT, SQL_QUERY_TAG_TEXT_LIMIT, safeSqlTagIdentifier, sqlQueryTags } from './sql-query-tags';
 
@@ -32,6 +32,16 @@ describe('SQL query tags', () => {
     });
 
     expect(tags.map(({ key }) => key)).toEqual(['application', 'surface', 'tool', 'operation']);
+  });
+
+  it('names the running app so deployments sharing a warehouse stay apart', () => {
+    vi.stubEnv('DATABRICKS_APP_NAME', 'player-insights-agent-dev');
+    try {
+      const tags = sqlQueryTags({ surface: 'ops', tool: 'ops_query', operation: 'diagnostics' });
+      expect(tags).toContainEqual({ key: 'deployment', value: 'player-insights-agent-dev' });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('hashes unsafe or oversized identifiers instead of leaking their contents', () => {

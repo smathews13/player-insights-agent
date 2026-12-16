@@ -61,6 +61,57 @@ describe('Ops Query History attribution', () => {
     });
   });
 
+  it("leaves another deployment's statements on a shared warehouse out of this one", async () => {
+    const statement = (id: string, executionMs: number, tags: Record<string, string>) => ({
+      ...row(id, executionMs),
+      query_tags: tags,
+    });
+    const result = await readWarehouseQueryAttributionWithEvidence({
+      warehouseId: 'warehouse-1',
+      startTimeMs: 1_000,
+      endTimeMs: 2_000,
+      deployment: 'pia-prod',
+      interactiveRuns: INTERACTIVE_RUNS,
+      transport: {
+        listQueries: vi.fn().mockResolvedValue({
+          res: [
+            statement('own-page', 10, { application: 'Player Insights Agent', surface: 'ops', deployment: 'pia-prod' }),
+            statement('dev-page', 20, { application: 'Player Insights Agent', surface: 'ops', deployment: 'pia-dev' }),
+            statement('own-ask', 30, { application: 'Astrolabe', surface: 'ask', run_id: 'run-1' }),
+            statement('dev-ask', 40, { application: 'Astrolabe', surface: 'ask', run_id: 'run-from-dev' }),
+            statement('legacy-page', 50, { application: 'Player Insights Agent', surface: 'ops' }),
+          ],
+          has_next_page: false,
+        }),
+      },
+    });
+
+    expect(result).toMatchObject({
+      complete: true,
+      astrolabeQueries: 3,
+      astrolabeExecutionMs: 90,
+      totalExecutionMs: 150,
+      askRuns: [{ runId: 'run-1', executionMs: 30 }],
+    });
+  });
+
+  it('keeps untagged Ask statements when the run ledger could not be read', async () => {
+    const result = await readWarehouseQueryAttributionWithEvidence({
+      warehouseId: 'warehouse-1',
+      startTimeMs: 1_000,
+      endTimeMs: 2_000,
+      deployment: 'pia-prod',
+      transport: {
+        listQueries: vi.fn().mockResolvedValue({
+          res: [{ ...row('ask', 30), query_tags: { application: 'Astrolabe', surface: 'ask', run_id: 'run-x' } }],
+          has_next_page: false,
+        }),
+      },
+    });
+
+    expect(result).toMatchObject({ astrolabeQueries: 1, astrolabeExecutionMs: 30 });
+  });
+
   it('paginates the complete range and allocates only exact Astrolabe tags', async () => {
     const listQueries = vi
       .fn()

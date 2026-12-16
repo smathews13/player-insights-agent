@@ -161,13 +161,14 @@ import type {
 } from '../../shared/ops-contract';
 import { opsCurrentMonthRange, opsDayRange } from '../../shared/ops-contract';
 import { checkVerdict } from '../../shared/check-verdict';
-import { cachedLifetimeSpend, deploymentClippedSpendRange, lifetimeSpendRange } from '../lib/ops-lifetime-spend';
 import {
-  cachedRecentMonthlySpend,
-  readRecentMonthlySpend,
-  RECENT_MONTHLY_SPEND_UNAVAILABLE,
-  recentMonthlySpendPlaceholders,
-} from '../lib/ops-monthly-spend';
+  deploymentClippedSpendRange,
+  displayedMonthlySpend,
+  lifetimeSpendFigure,
+  lifetimeSpendRange,
+  readLifetimeMonths,
+} from '../lib/ops-lifetime-spend';
+import { RECENT_MONTHLY_SPEND_UNAVAILABLE, recentMonthlySpendPlaceholders } from '../lib/ops-monthly-spend';
 import { resolveFirstAppDeployment } from '../lib/app-deployment-lifetime';
 
 /* ── Shared plumbing ─────────────────────────────────────────────────────── */
@@ -1535,9 +1536,7 @@ async function readRangeCostBreakdown(input: RangeCostBreakdownInput): Promise<R
   };
 }
 
-/** The paid app-attributable figure for one range. A thin projection of
- *  {@link readRangeCostBreakdown} for callers that need only the total. */
-async function readLifetimeSpendSnapshot(input: RangeCostBreakdownInput): Promise<AppSpendFigure> {
+async function readMonthlySpendSnapshot(input: RangeCostBreakdownInput): Promise<AppSpendFigure> {
   return (await readRangeCostBreakdown(input)).figure;
 }
 
@@ -2128,7 +2127,8 @@ export function setupOpsRoutes(appkit: InsightsAppKit, deps: OpsDeps) {
         const foundationStatement = questionRunsRead.available
           ? buildFoundationCostStatement(ids, range, questionRunsRead.runs)
           : null;
-        const recentMonthlyKey = [
+        const lifetimeRange = lifetimeSpendRange(range.to, firstDeployment?.deployedAt);
+        const lifetimeKey = [
           userEmail(req).toLowerCase(),
           ids.workspaceId,
           ids.appName,
@@ -2136,10 +2136,11 @@ export function setupOpsRoutes(appkit: InsightsAppKit, deps: OpsDeps) {
           ids.foundationModel,
           ids.warehouseId,
           ids.vectorEndpoint,
-          firstDeployment?.deployedAt ?? 'unproven',
-          readAt.slice(0, 7),
+          ids.vectorIndex,
+          ids.vectorEndpointIndexCount,
+          ...ids.genieSpaces.map((space) => space.id),
         ].join('|');
-        const [outcome, queryAttribution, genieOutcome, foundationOutcome, recentMonthlySpend] = await Promise.all([
+        const [outcome, queryAttribution, genieOutcome, foundationOutcome, history] = await Promise.all([
           runStatement({
             host: workspace,
             token,
@@ -2155,7 +2156,7 @@ export function setupOpsRoutes(appkit: InsightsAppKit, deps: OpsDeps) {
             range,
             transport: deps.queryHistoryTransport,
             signal: requestAbort.signal,
-            interactiveRuns: questionRunsRead.runs,
+            interactiveRuns: questionRunsRead.available ? questionRunsRead.runs : undefined,
           }),
           genieStatement
             ? runStatement({
@@ -2185,25 +2186,25 @@ export function setupOpsRoutes(appkit: InsightsAppKit, deps: OpsDeps) {
                     : 'Interactive Ask evidence is unavailable.'),
               }),
           firstDeployment
-            ? cachedRecentMonthlySpend(recentMonthlyKey, Date.parse(readAt), () =>
-                readRecentMonthlySpend({
-                  now: Date.parse(readAt),
-                  firstDeployedAt: firstDeployment.deployedAt,
-                  read: (monthRange) =>
-                    readLifetimeSpendSnapshot({
-                      appkit,
-                      ids,
-                      range: monthRange,
-                      workspace,
-                      warehouse,
-                      token,
-                      fetchImpl: deps.fetchImpl,
-                      queryHistoryTransport: deps.queryHistoryTransport,
-                    }),
-                })
-              ).catch(() => recentMonthlySpendPlaceholders(Date.parse(readAt), firstDeployment.deployedAt))
-            : Promise.resolve([]),
+            ? readLifetimeMonths({
+                range: lifetimeRange,
+                key: lifetimeKey,
+                now: Date.parse(readAt),
+                read: (monthRange) =>
+                  readMonthlySpendSnapshot({
+                    appkit,
+                    ids,
+                    range: monthRange,
+                    workspace,
+                    warehouse,
+                    token,
+                    fetchImpl: deps.fetchImpl,
+                    queryHistoryTransport: deps.queryHistoryTransport,
+                  }),
+              })
+            : Promise.resolve({ completed: [], recentMonthlySpend: [] }),
         ]);
+        const { completed, recentMonthlySpend } = history;
         const foundation = foundationOutcome.ok
           ? foundationCostTile(ids, readFoundationBillingRows(foundationOutcome.rows))
           : foundationCostTile(ids, null, foundationOutcome.message);
@@ -2455,55 +2456,16 @@ export function setupOpsRoutes(appkit: InsightsAppKit, deps: OpsDeps) {
           split.meta?.currency ?? tiles.find((tile) => tile.pricing?.currency)?.pricing?.currency ?? '';
         const currentThrough = split.meta?.lastDay || '';
         const currentHonesty = buildHonesty(range, split.meta, tiles);
-        const currentMonthSpend = appSpendFigure({
+        const currentSpend = {
           range,
           tiles,
           currency: currentCurrency,
           throughDay: currentThrough,
           honesty: currentHonesty,
-        });
-        const spendBreakdown = appCostBreakdown({
-          range,
-          tiles,
-          currency: currentCurrency,
-          throughDay: currentThrough,
-          honesty: currentHonesty,
-        });
-        const lifetimeRange = lifetimeSpendRange(range.to, firstDeployment?.deployedAt);
-        const lifetimeKey = [
-          userEmail(req).toLowerCase(),
-          ids.workspaceId,
-          ids.appName,
-          ids.endpointName,
-          ids.warehouseId,
-          ids.vectorEndpoint,
-          ...ids.genieSpaces.map((space) => space.id),
-          lifetimeRange.from,
-          lifetimeRange.fromTimestamp ?? '',
-          lifetimeRange.to,
-        ].join('|');
-        const lifetimeSpend = await cachedLifetimeSpend(lifetimeKey, clock(), () =>
-          readLifetimeSpendSnapshot({
-            appkit,
-            ids,
-            range: lifetimeRange,
-            workspace,
-            warehouse,
-            token,
-            fetchImpl: deps.fetchImpl,
-            queryHistoryTransport: deps.queryHistoryTransport,
-          })
-        ).catch(
-          (): AppSpendFigure => ({
-            amount: null,
-            dbus: null,
-            currency: currentCurrency,
-            sourceFrom: '',
-            sourceThrough: currentThrough,
-            completeness: 'unavailable',
-            estimated: false,
-          })
-        );
+        };
+        const currentMonthSpend = displayedMonthlySpend(appSpendFigure(currentSpend));
+        const spendBreakdown = appCostBreakdown(currentSpend);
+        const lifetimeSpend = lifetimeSpendFigure(lifetimeRange, currentMonthSpend, completed);
 
         sendCost({
           ...empty,

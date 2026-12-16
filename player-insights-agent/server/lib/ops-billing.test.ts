@@ -494,7 +494,10 @@ describe('billing attribution', () => {
 
   it('estimates SQL from attributed app and Genie execution', () => {
     const sql = buildTiles(
-      IDS,
+      {
+        ...IDS,
+        genieSpaces: [{ id: 'space-1', label: 'Data Genie', tool: 'data_genie', tileId: 'genie:data' }],
+      },
       [
         {
           component: 'sql-warehouse',
@@ -532,6 +535,42 @@ describe('billing attribution', () => {
         queryHistoryComplete: true,
       },
     });
+  });
+
+  it('leaves Genie spaces this deployment does not use out of its SQL share', () => {
+    const sql = buildTiles(
+      {
+        ...IDS,
+        genieSpaces: [{ id: 'space-1', label: 'Data Genie', tool: 'data_genie', tileId: 'genie:data' }],
+      },
+      [
+        {
+          component: 'sql-warehouse',
+          spend: 100,
+          currency: 'USD',
+          billedDays: 2,
+          jobRuns: null,
+          lastDay: RANGE.to,
+          pricedRows: 4,
+          unpricedRows: 0,
+          priceMatchStatus: 'priced',
+        },
+      ],
+      {
+        complete: true,
+        astrolabeQueries: 2,
+        totalQueries: 10,
+        astrolabeExecutionMs: 25,
+        totalExecutionMs: 100,
+        askRuns: [{ runId: 'run-1', executionMs: 10 }],
+        genieSpaces: [
+          { spaceId: 'space-1', queries: 1, executionMs: 15 },
+          { spaceId: 'other-deployment-space', queries: 3, executionMs: 40 },
+        ],
+      }
+    ).find((tile) => tile.id === 'sql-warehouse');
+
+    expect(sql).toMatchObject({ amount: 40, sqlExecution: { genieMs: 15 } });
   });
 
   it('withholds SQL dollars on an incomplete denominator while retaining query and billing counts', () => {

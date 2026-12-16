@@ -12,6 +12,7 @@ import {
 } from './ops-routes';
 import type { InsightsAppKit } from './insights-routes';
 import type { OpsCostPayload } from '../../shared/ops-contract';
+import { sqlQueryTags } from '../lib/sql-query-tags';
 import { USER_MONITORING_ACTIVITY_QUERY } from '../lib/user-spend';
 
 it('uses every interactive Ask attempt as the question-cost denominator', () => {
@@ -357,6 +358,102 @@ describe('the ranged cost route', () => {
         (row) => row.lastActive === null || Number.isFinite(Date.parse(row.lastActive))
       )
     ).toBe(true);
+  });
+
+  it('adds the displayed months even when one warehouse share over the whole lifetime would cost less', async () => {
+    let handler: (req: Request, res: Response) => Promise<void>;
+    const app = {
+      get: (path: string, registered: typeof handler) => {
+        if (path === '/api/ops/cost') handler = registered;
+      },
+      post: () => {},
+    };
+    const months = [
+      { from: '2025-10-02', compute: 200.3, warehouse: 200, appMs: 75 },
+      { from: '2025-11-01', compute: 370.08, warehouse: 299.04, appMs: 75 },
+      { from: '2025-12-01', compute: 178.15, warehouse: 100, appMs: 0 },
+    ];
+    const reads: string[] = [];
+    setupOpsRoutes(
+      {
+        lakebase: { query: () => Promise.resolve({ rows: [] }) },
+        server: { extend: (register) => register(app as never) },
+      },
+      {
+        isAdminRoute: () => true,
+        now: () => Date.parse('2025-12-16T12:00:00Z'),
+        readAppBillingTag: () => Promise.resolve('matched'),
+        readFirstAppDeployment: () => Promise.resolve({ deployedAt: '2025-10-02T00:00:00Z' }),
+        readOrchestratorReport: () => Promise.resolve({ report: null }),
+        fetchImpl: (_url, init) => {
+          if (typeof init?.body !== 'string') {
+            return Promise.resolve(
+              new globalThis.Response('{}', { headers: { 'x-databricks-org-id': 'workspace-1' } })
+            );
+          }
+          const { statement, parameters } = JSON.parse(init.body) as {
+            statement: string;
+            parameters: { name: string; value: string }[];
+          };
+          const rows = [];
+          if (statement.includes('WITH deployment_start AS')) {
+            const { from_day: from, to_day: to } = Object.fromEntries(
+              parameters.map(({ name, value }) => [name, value])
+            );
+            reads.push(`${from}/${to}`);
+            const billed = months.filter((month) => month.from >= from && month.from <= to);
+            rows.push(
+              ['app-compute', String(billed.reduce((sum, m) => sum + m.compute, 0)), 'USD', '1', null, to],
+              ['sql-warehouse', String(billed.reduce((sum, m) => sum + m.warehouse, 0)), 'USD', '1', null, to],
+              ['__range', null, 'USD', '1', null, to]
+            );
+          }
+          return Promise.resolve(
+            globalThis.Response.json({ status: { state: 'SUCCEEDED' }, result: { data_array: rows } })
+          );
+        },
+        queryHistoryTransport: {
+          listQueries: ({ startTimeMs }) => {
+            const { from, appMs } = months.find((month) => Date.parse(month.from) === startTimeMs)!;
+            return Promise.resolve({
+              res: [
+                {
+                  query_id: `app-${from}`,
+                  query_tags: sqlQueryTags({ surface: 'ops', tool: 'ops_query', operation: 'diagnostics' }),
+                  duration: appMs,
+                },
+                { query_id: `other-${from}`, duration: 100 - appMs },
+              ],
+            });
+          },
+        },
+      }
+    );
+
+    const request = {
+      query: {},
+      headers: {},
+      header: (name: string) => (name === 'x-forwarded-access-token' ? 'caller-token' : undefined),
+    } as Request;
+    let payload = {} as OpsCostPayload;
+    const response = {
+      json(body: OpsCostPayload) {
+        payload = body;
+        return this;
+      },
+    } as Response;
+    await handler!(request, response);
+    const { appSpend, recentMonthlySpend } = payload;
+    expect(appSpend?.currentMonth.amount).toBe(178.15);
+    expect(recentMonthlySpend?.map((month) => month.amount)).toEqual([594.36, 350.3]);
+    // One 50% share of the pooled bill would give $1,048.05 instead.
+    expect(appSpend?.lifetime.amount).toBeCloseTo(178.15 + 594.36 + 350.3, 8);
+    expect(reads.sort()).toEqual(['2025-10-02/2025-10-31', '2025-11-01/2025-11-30', '2025-12-01/2025-12-15']);
+
+    months[2].compute += 10;
+    await handler!(request, response);
+    expect(payload.appSpend?.lifetime.amount).toBeCloseTo(1_132.81, 8);
+    expect(reads.slice(3)).toEqual(['2025-12-01/2025-12-15']);
   });
 
   it('traces configured Vector Search identity, activity, USD, and DBUs into one allocated tile', async () => {

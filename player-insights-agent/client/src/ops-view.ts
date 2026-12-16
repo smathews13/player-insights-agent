@@ -471,31 +471,36 @@ export function questionCostCardView(payload: OpsCostPayload, unit: CostBudgetUn
     summary.partial ||
     appSpendFigure(payload).completeness === 'partial' ||
     payload.tiles.some((tile) => isPartialFoundation(tile));
-  const marginalLine =
-    marginal === null ? '' : `Extra cost of one more question: ${costAmount(marginal, payload.currency, unit)}`;
+  // The all-in figure is mostly hourly charges that accrue with no questions at
+  // all, so it leads only when no per-question amount was measured.
+  const allInLine =
+    loaded === null
+      ? ''
+      : `All-in, including always-on costs: ${fullCostIncomplete ? 'at least ' : ''}${costAmount(
+          loaded,
+          payload.currency,
+          unit
+        )} across ${count(completed)} ${completed === 1 ? 'question' : 'questions'}`;
   return {
     id: 'average-cost-question',
-    title: 'Average cost / question',
-    amount:
-      loaded !== null
-        ? `${fullCostIncomplete ? 'At least ' : ''}${costAmount(loaded, payload.currency, unit)}`
-        : marginal !== null
-          ? costAmount(marginal, payload.currency, unit)
-          : 'No measured average',
-    secondaryMetric: loaded !== null ? marginalLine : '',
+    title: 'Cost / question',
+    amount: marginal !== null ? costAmount(marginal, payload.currency, unit) : 'No measured amount',
+    secondaryMetric: allInLine,
     status: 'Estimated',
     basis: '',
     evidence: '',
-    detail:
-      loaded !== null
-        ? `${QUESTION_FULL_COST_FORMULA}${
-            fullCostIncomplete ? ' Some app costs are not fully measured yet, so the full cost is a lower bound.' : ''
-          }${partial ? ' The extra-cost figure excludes components without a safe measured amount.' : ''}`
-        : marginal === null
-          ? 'No usable numerator and denominator were measured.'
-          : partial
-            ? 'Components without a safe measured amount are excluded from this estimate.'
-            : QUESTION_COST_FORMULA,
+    detail: [
+      marginal === null
+        ? 'No usable numerator and denominator were measured.'
+        : `${QUESTION_COST_FORMULA}.${partial ? ' Components without a safe measured amount are excluded.' : ''}`,
+      loaded === null
+        ? ''
+        : `${QUESTION_FULL_COST_FORMULA} App compute and a warm serving endpoint bill by the hour, so the all-in figure falls as more questions are asked.${
+            fullCostIncomplete ? ' Some app costs are not fully measured yet, so it is a lower bound.' : ''
+          }`,
+    ]
+      .filter(Boolean)
+      .join(' '),
     resource: '',
   };
 }

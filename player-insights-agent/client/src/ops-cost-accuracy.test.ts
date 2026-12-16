@@ -136,8 +136,9 @@ describe('Cost component accuracy presentation', () => {
     expect(costCardView(serving, current)).toMatchObject({ amount: '64.00 USD', evidence: '' });
     expect(costCardView(sql, current)).toMatchObject({ title: 'SQL warehouse', amount: '200.00 USD' });
     expect(questionCostCardView(current)).toMatchObject({
-      amount: '66.10 USD',
-      secondaryMetric: 'Extra cost of one more question: 0.20 USD',
+      title: 'Cost / question',
+      amount: '0.20 USD',
+      secondaryMetric: 'All-in, including always-on costs: 66.10 USD across 4 questions',
     });
     expect(costCardView(serving, current).evidence).not.toMatch(/interactive requests/);
   });
@@ -166,7 +167,7 @@ describe('Cost component accuracy presentation', () => {
     const base = tile({ id: 'foundation-model', amount: 0.4 });
     const undercount = { ...base, pricing: { ...base.pricing!, match: 'partial' as const } };
     const view = questionCostCardView(payload([serving, undercount, tile({ id: 'sql-warehouse', amount: 0.2 })]));
-    expect(view.amount).toMatch(/^At least /);
+    expect(view.secondaryMetric).toMatch(/always-on costs: at least /);
   });
 
   it('keeps a plain figure when every app cost is fully measured', () => {
@@ -174,15 +175,27 @@ describe('Cost component accuracy presentation', () => {
     const view = questionCostCardView(
       payload([serving, tile({ id: 'foundation-model', amount: 0.4 }), tile({ id: 'sql-warehouse', amount: 0.2 })])
     );
-    expect(view.amount).not.toMatch(/^At least /);
+    expect(view.secondaryMetric).not.toMatch(/at least/);
   });
 
   it('marks the full cost per question as a lower bound when an app cost is unmeasured', () => {
     const serving = tile({ id: 'serving-endpoint', amount: 64, marginalAmount: 0.2 });
     const unmeasured = tile({ id: 'sql-warehouse', amount: null });
     const view = questionCostCardView(payload([serving, tile({ id: 'foundation-model', amount: 0.4 }), unmeasured]));
-    expect(view.amount).toMatch(/^At least /);
+    expect(view.secondaryMetric).toMatch(/always-on costs: at least /);
     expect(view.detail).toContain('lower bound');
+  });
+
+  it('leads with the cost of one more question, not idle hours spread over a quiet month', () => {
+    const serving = tile({ id: 'serving-endpoint', amount: 100.59, marginalAmount: 0.004 });
+    const compute = tile({ id: 'app-compute', amount: 169.56 });
+    const sql = tile({ id: 'sql-warehouse', amount: 7.6, marginalAmount: 0.002 });
+    const quiet = payload([serving, tile({ id: 'foundation-model', amount: 0.001 }), sql, compute]);
+    quiet.perQuestion = { ...quiet.perQuestion, runsInRange: 6 };
+    const view = questionCostCardView(quiet);
+    expect(view.amount).toBe('0.0012 USD');
+    expect(view.secondaryMetric).toBe('All-in, including always-on costs: 46.29 USD across 6 questions');
+    expect(view.detail).toContain('bill by the hour');
   });
 
   it('keeps Free and Charged per-space and comparable in either ordering', () => {

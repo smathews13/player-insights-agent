@@ -283,8 +283,10 @@ export function appFacts(input: {
     description: textOf(body.description),
     compute: appCompute(body.compute_size),
     tags: appTags(body.tags),
-    deployedAt: textOf(deployment.create_time) || textOf(body.update_time),
-    deployedBy: textOf(deployment.creator) || textOf(body.updater),
+    // The app record's update stamp moves on edits that ship no code (permissions,
+    // resources, compute changes), so it is never offered as a deployment date.
+    deployedAt: textOf(deployment.create_time),
+    deployedBy: textOf(deployment.creator),
     source: {
       path: sourcePath,
       // THE FOLDER WINS WHENEVER THE WORKSPACE RESOLVED ONE. That is the

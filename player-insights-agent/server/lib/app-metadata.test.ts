@@ -58,15 +58,15 @@ describe('what one read establishes', () => {
    * before the release that is actually serving -- and this figure is read as an
    * uptime.
    */
-  it('prefers the running deployment to the app record for the release', () => {
+  it('takes the release only from the running deployment, never the app record', () => {
     const facts = appFacts({ read: ANSWERED });
     expect(facts.deployedAt).not.toBe('2026-07-01T00:00:00Z');
 
     const noDeployment = appFacts({
       read: { kind: 'ok', body: { update_time: '2026-07-01T00:00:00Z', updater: 'a@b.c' } },
     });
-    expect(noDeployment.deployedAt).toBe('2026-07-01T00:00:00Z');
-    expect(noDeployment.deployedBy).toBe('a@b.c');
+    expect(noDeployment.deployedAt).toBe('');
+    expect(noDeployment.deployedBy).toBe('');
   });
 
   /**

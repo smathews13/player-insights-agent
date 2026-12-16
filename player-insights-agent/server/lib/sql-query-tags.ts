@@ -11,6 +11,16 @@ export function isPlayerInsightsAgentQueryTag(value: string | undefined): boolea
   return value === PLAYER_INSIGHTS_AGENT_QUERY_TAG || value === RETIRED_QUERY_TAG;
 }
 
+/**
+ * The app this process serves, as written to the `deployment` tag. Dev and Prod
+ * often share a warehouse, and the application tag alone cannot tell their
+ * statements apart.
+ */
+export function sqlDeploymentTagValue(env: NodeJS.ProcessEnv = process.env): string {
+  const appName = (env.DATABRICKS_APP_NAME ?? '').trim();
+  return appName ? safeSqlTagIdentifier(appName) : '';
+}
+
 export interface SqlQueryTag {
   key: string;
   value: string;
@@ -58,8 +68,10 @@ export function sqlQueryTags(input: SqlQueryAttribution & SqlQueryIdentifiers): 
     { key: 'tool', value: input.tool },
     { key: 'operation', value: input.operation },
   ];
+  const deployment = sqlDeploymentTagValue();
   const runId = input.runId ? safeSqlTagIdentifier(input.runId) : '';
   const correlationId = input.correlationId ? safeSqlTagIdentifier(input.correlationId) : '';
+  if (deployment) tags.push({ key: 'deployment', value: deployment });
   if (runId) tags.push({ key: 'run_id', value: runId });
   if (correlationId) tags.push({ key: 'correlation_id', value: correlationId });
   return tags.slice(0, SQL_QUERY_TAG_LIMIT);

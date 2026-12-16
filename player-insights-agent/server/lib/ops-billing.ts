@@ -1602,7 +1602,12 @@ function componentTile(
       warehouseAttribution.askRuns === undefined
         ? null
         : warehouseAttribution.askRuns.reduce((sum, run) => sum + run.executionMs, 0);
-    const genieExecutionMs = warehouseAttribution.genieSpaces.reduce((sum, space) => sum + space.executionMs, 0);
+    // Only this deployment's configured spaces. Any other Genie space on a shared
+    // warehouse is somebody else's spend.
+    const configuredSpaces = new Set(ids.genieSpaces.map((space) => space.id).filter(Boolean));
+    const genieExecutionMs = warehouseAttribution.genieSpaces
+      .filter((space) => configuredSpaces.has(space.spaceId))
+      .reduce((sum, space) => sum + space.executionMs, 0);
     const attributedExecutionMs = warehouseAttribution.astrolabeExecutionMs + genieExecutionMs;
     if (amount === null || !warehouseAttribution.complete || warehouseAttribution.totalExecutionMs <= 0) {
       return withMeta({

@@ -1112,7 +1112,7 @@ describe('the cost block', () => {
       'Genie accounting details',
       'How totals are calculated',
       'Total app spend',
-      'Average cost / question',
+      'Cost / question',
       'Agent serving',
       'Foundation model tokens',
       'Ask SQL',
@@ -1156,7 +1156,7 @@ describe('the cost block', () => {
 
   it('keeps the average card without repeating its formula in methodology', () => {
     const markup = render(<CostBody block={block(cost())} />);
-    expect(markup).toContain('Average cost / question');
+    expect(markup).toContain('Cost / question');
     expect(markup).not.toContain('Marginal serving + foundation tokens + Ask SQL ÷ completed interactive Asks');
     expect(markup).not.toContain('Average model serving per question');
     expect(markup).not.toContain('token-apportions model-serving spend only');
@@ -1294,7 +1294,7 @@ describe('the cost block', () => {
     expect(markup).toContain('Genie');
     expect(markup).not.toContain('Vector search');
     expect(markup).toContain('App compute');
-    expect(markup).toContain('Average cost / question');
+    expect(markup).toContain('Cost / question');
     expect(markup).not.toContain('Index rebuild job');
     expect(markup).toContain('No billing rows');
     expect(markup).toContain('No billing rows matched an exact tracked resource');
@@ -2313,7 +2313,7 @@ describe('the cost block', () => {
     expect(text(primaryGrid)).toContain('Dictionary Genie Estimated Free $3.84 Charged $3.21');
     expect(primaryGrid).not.toMatch(/Free usage|Allowance|Promotional|effective DBU|Configured-space/);
     expect(primaryGrid.indexOf('Data Genie')).toBeLessThan(primaryGrid.indexOf('Dictionary Genie'));
-    expect(primaryGrid.indexOf('Dictionary Genie')).toBeLessThan(primaryGrid.indexOf('Average cost / question'));
+    expect(primaryGrid.indexOf('Dictionary Genie')).toBeLessThan(primaryGrid.indexOf('Cost / question'));
     expect(primaryGrid).not.toContain('space-data-production-id');
     expect(primaryGrid).not.toContain('space-dictionary-production-id');
     const foundationCard = primaryGrid.slice(

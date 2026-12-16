@@ -1,6 +1,6 @@
 import { parseQueryTags, type QueryHistoryPage, type QueryHistoryRow } from './warehouse-cancellation';
 import type { QueryHistoryCoverage, QueryHistoryCoverageReason } from '../../shared/ops-contract';
-import { isPlayerInsightsAgentQueryTag } from './sql-query-tags';
+import { isPlayerInsightsAgentQueryTag, sqlDeploymentTagValue } from './sql-query-tags';
 
 const QUERY_HISTORY_PAGE_SIZE = 999;
 export const MAX_QUERY_HISTORY_PAGES = 40;
@@ -96,9 +96,25 @@ function interactiveRunId(row: QueryHistoryRow, runIds: ReadonlyMap<string, stri
   return '';
 }
 
-function isAppOperation(row: QueryHistoryRow): boolean {
+/**
+ * An app-tagged statement that belongs to THIS deployment. A `deployment` tag
+ * decides outright. Untagged Ask statements come from the agent, which tags
+ * every statement with its run, so the run ledger decides those. Untagged
+ * statements of any other kind predate the deployment tag and stay counted,
+ * because nothing left on them names a deployment.
+ */
+function isDeploymentAppOperation(
+  row: QueryHistoryRow,
+  deployment: string,
+  interactiveRun: string,
+  ledgerRead: boolean
+): boolean {
   const tags = parseQueryTags(row.query_tags);
-  return isPlayerInsightsAgentQueryTag(tags.get('application'));
+  if (!isPlayerInsightsAgentQueryTag(tags.get('application'))) return false;
+  const tagged = tags.get('deployment') ?? '';
+  if (tagged && deployment) return tagged === deployment;
+  if (tags.get('surface') === 'ask' && ledgerRead) return Boolean(interactiveRun);
+  return true;
 }
 
 function genieSpaceId(row: QueryHistoryRow): string {
@@ -183,8 +199,12 @@ export async function readWarehouseQueryAttribution(input: {
     correlationId: string;
     evidenceComplete?: boolean;
   }[];
+  /** This app's `deployment` tag value; defaults to the running app's name. */
+  deployment?: string;
 }): Promise<WarehouseQueryAttribution & { coverage: QueryHistoryCoverage }> {
   const warehouseId = input.warehouseId.trim();
+  const deployment = input.deployment ?? sqlDeploymentTagValue();
+  const ledgerRead = input.interactiveRuns !== undefined;
   const requestedFrom = isoTimestamp(input.startTimeMs);
   const requestedTo = isoTimestamp(input.endTimeMs);
   if (!warehouseId || !requestedFrom || !requestedTo || input.endTimeMs < input.startTimeMs) {
@@ -261,7 +281,7 @@ export async function readWarehouseQueryAttribution(input: {
     // A generated statement belongs to its exact Genie space. Excluding it from
     // the Astrolabe bucket makes the two allocations mutually exclusive.
     const interactiveRun = !spaceId ? interactiveRunId(row, runIds) : '';
-    const astrolabe = !spaceId && isAppOperation(row);
+    const astrolabe = !spaceId && isDeploymentAppOperation(row, deployment, interactiveRun, ledgerRead);
     if (astrolabe) astrolabeQueries += 1;
     if (spaceId) {
       const current = genieSpaces.get(spaceId) ?? { queries: 0, executionMs: 0 };
