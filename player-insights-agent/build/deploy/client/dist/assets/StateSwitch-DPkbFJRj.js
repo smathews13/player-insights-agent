@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-y2wrX6ue.js";import{W as t,t as n}from"./appkit-ui-BSohyaGz.js";import{i as r}from"./ExperimentalBadge-BT5dSlTD.js";var i=e(t());function a({checked:e,className:t=``,...a}){return(0,i.jsxs)(`span`,{className:`state-switch ${t}`.trim(),children:[(0,i.jsx)(r,{on:e}),(0,i.jsx)(n,{checked:e,...a})]})}export{a as t};
