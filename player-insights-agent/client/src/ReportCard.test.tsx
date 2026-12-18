@@ -23,7 +23,7 @@ const REPORT: Report = {
       note: 'Percentages rounded to nearest whole number.',
     },
   ],
-  sources: [{ name: 'cdp_share_prod.global_production.play_by_title', freshness: 'Read during this run' }],
+  sources: [{ name: 'example_shared_catalog.example_shared_schema.example_title_activity', freshness: 'Read during this run' }],
   caveats: ['No time window -- all-time overlap.'],
 };
 
@@ -38,7 +38,7 @@ describe('ReportCard', () => {
     expect(markup).toContain('122.5M');
     expect(markup).toContain('Combined Contoso Franchise Players');
     expect(markup).toContain('200M');
-    expect(markup).toContain('cdp_share_prod.global_production.play_by_title');
+    expect(markup).toContain('example_shared_catalog.example_shared_schema.example_title_activity');
     expect(markup).toContain('No time window');
     expect(markup).toContain('Export this report');
   });

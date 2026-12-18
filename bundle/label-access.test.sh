@@ -76,7 +76,7 @@ config() {
   cat > "$WORK/config.json" <<JSON
 {
   "catalog": "prod",
-  "shared_schemas": ["global_production"],
+  "shared_schemas": ["example_shared_schema"],
   "central_groups": ["Central_Readers"],
   "labels": [
     {"label": "A", "group": "Label_A_Readers", "schemas": ["label_a_production"]},
@@ -125,7 +125,7 @@ grep -q "Label_A_Readers: USE_SCHEMA, SELECT" "$WORK/output" && grep -q "SET ROW
 
 reset
 if run_tool --apply; then ok "apply grants, filters and verifies"; else bad "apply failed: $(cat "$WORK/output")"; fi
-granted "schema prod.label_a_production Label_A_Readers" SELECT && granted "schema prod.global_production Label_A_Readers" SELECT \
+granted "schema prod.label_a_production Label_A_Readers" SELECT && granted "schema prod.example_shared_schema Label_A_Readers" SELECT \
   && ok "a label group reads its own schema and the shared one" || bad "a label group is missing its own grants"
 granted "schema prod.label_b_production Label_A_Readers" SELECT \
   && bad "a label group was granted another label's schema" || ok "no label group is granted another label's schema"
@@ -171,7 +171,7 @@ if UNREADABLE_TABLES=1 run_tool --verify; then bad "verify passed although no la
     && ok "verify fails a central-only table whose privileges cannot be read" || bad "unexpected: $(cat "$WORK/output")"
 fi
 
-bundle_fixture '["prod.label_a_production","prod.global_production"]'
+bundle_fixture '["prod.label_a_production","prod.example_shared_schema"]'
 config
 reset
 run_tool --apply >/dev/null

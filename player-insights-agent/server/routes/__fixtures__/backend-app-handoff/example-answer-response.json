@@ -108,8 +108,8 @@
           ],
           "charts": [],
           "chart_evidence": [
-            "run_sql({\"sql\": \"\\nWITH members AS (\\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.membership_history WHERE player_id IS NOT NULL\\n),\\ntitle_a AS (\\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.play_by_title WHERE played_title_a = 'True' AND player_id IS NOT NULL\\n),\\ntitle_b_preorder AS (\\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.title_b_summary WHERE is_pre_order = TRUE AND player_id IS NOT NULL\\n)\\nSELECT\\n  (SELECT COUNT(*) FROM members) AS members,\\n  (SELECT COUNT(*) FROM title_a) AS title_a_players,\\n  (SELECT COUNT(*) FROM title_b_preorder) AS title_b_preorders,\\n  (SELECT COUNT(*) FROM members m JOIN title_a a USING (player_id)\\n                                  JOIN title_b_preorder b USING (player_id)) AS all_three\\n\"})",
-            "run_sql({\"sql\": \"\\nWITH members AS (\\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.membership_history WHERE player_id IS NOT NULL\\n),\\ntitle_a AS (\\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.play_by_title WHERE played_title_a = 'True' AND player_id IS NOT NULL\\n),\\ntitle_b_preorder AS (\\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.title_b_summary WHERE is_pre_order = TRUE AND player_id IS NOT NULL\\n)\\nSELECT\\n  (SELECT COUNT(*) FROM members) AS members,\\n  (SELECT COUNT(*) FROM title_a) AS title_a_players,\\n  (SELECT COUNT(*) FROM title_b_preorder) AS title_b_preorders,\\n  (SELECT COUNT(*) FROM members m JOIN title_a a USING (player_id)\\n                                  JOIN title_b_preorder b USING (player_id)) AS all_three_check\\n\"})"
+            "run_sql({\"sql\": \"\\nWITH members AS (\\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.membership_history WHERE player_id IS NOT NULL\\n),\\ntitle_a AS (\\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.example_title_activity WHERE played_title_a = 'True' AND player_id IS NOT NULL\\n),\\ntitle_b_preorder AS (\\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.title_b_summary WHERE is_pre_order = TRUE AND player_id IS NOT NULL\\n)\\nSELECT\\n  (SELECT COUNT(*) FROM members) AS members,\\n  (SELECT COUNT(*) FROM title_a) AS title_a_players,\\n  (SELECT COUNT(*) FROM title_b_preorder) AS title_b_preorders,\\n  (SELECT COUNT(*) FROM members m JOIN title_a a USING (player_id)\\n                                  JOIN title_b_preorder b USING (player_id)) AS all_three\\n\"})",
+            "run_sql({\"sql\": \"\\nWITH members AS (\\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.membership_history WHERE player_id IS NOT NULL\\n),\\ntitle_a AS (\\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.example_title_activity WHERE played_title_a = 'True' AND player_id IS NOT NULL\\n),\\ntitle_b_preorder AS (\\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.title_b_summary WHERE is_pre_order = TRUE AND player_id IS NOT NULL\\n)\\nSELECT\\n  (SELECT COUNT(*) FROM members) AS members,\\n  (SELECT COUNT(*) FROM title_a) AS title_a_players,\\n  (SELECT COUNT(*) FROM title_b_preorder) AS title_b_preorders,\\n  (SELECT COUNT(*) FROM members m JOIN title_a a USING (player_id)\\n                                  JOIN title_b_preorder b USING (player_id)) AS all_three_check\\n\"})"
           ],
           "sources": [
             {
@@ -123,7 +123,7 @@
               "role": "reading"
             },
             {
-              "name": "example_catalog.example_schema.play_by_title",
+              "name": "example_catalog.example_schema.example_title_activity",
               "freshness": "Read during this run",
               "role": "reading"
             },
@@ -155,7 +155,7 @@
               "filter": ""
             }
           ],
-          "sql": "\nWITH members AS (\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.membership_history WHERE player_id IS NOT NULL\n),\ntitle_a AS (\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.play_by_title WHERE played_title_a = 'True' AND player_id IS NOT NULL\n),\ntitle_b_preorder AS (\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.title_b_summary WHERE is_pre_order = TRUE AND player_id IS NOT NULL\n)\nSELECT\n  (SELECT COUNT(*) FROM members) AS members,\n  (SELECT COUNT(*) FROM title_a) AS title_a_players,\n  (SELECT COUNT(*) FROM title_b_preorder) AS title_b_preorders,\n  (SELECT COUNT(*) FROM members m JOIN title_a a USING (player_id)\n                                  JOIN title_b_preorder b USING (player_id)) AS all_three\n",
+          "sql": "\nWITH members AS (\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.membership_history WHERE player_id IS NOT NULL\n),\ntitle_a AS (\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.example_title_activity WHERE played_title_a = 'True' AND player_id IS NOT NULL\n),\ntitle_b_preorder AS (\n  SELECT DISTINCT player_id FROM example_catalog.example_schema.title_b_summary WHERE is_pre_order = TRUE AND player_id IS NOT NULL\n)\nSELECT\n  (SELECT COUNT(*) FROM members) AS members,\n  (SELECT COUNT(*) FROM title_a) AS title_a_players,\n  (SELECT COUNT(*) FROM title_b_preorder) AS title_b_preorders,\n  (SELECT COUNT(*) FROM members m JOIN title_a a USING (player_id)\n                                  JOIN title_b_preorder b USING (player_id)) AS all_three\n",
           "trace": {
             "id": "tr-3ec6d1c0bd80fc70c384701d26eca547",
             "totalMs": 87981.19511200002,

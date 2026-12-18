@@ -169,7 +169,7 @@ test('plan approval flow re-posts the approved plan and keeps the full transcrip
         },
         {
           id: 'source-2',
-          title: 'catalog.schema.play_by_title',
+          title: 'catalog.schema.example_title_activity',
           description: 'title_code — per-customer flag across titles.',
           kind: 'data',
         },

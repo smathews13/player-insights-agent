@@ -34,7 +34,7 @@ const wire = {
           ['WWE', '62%', '48%', '71%'],
           ['Hoops', '70%', '55%', '64%'],
         ],
-        sources: ['cdp_share_prod.acme_xlabel_prod.xlabel_master_table'],
+        sources: ['example_shared_catalog.acme_xlabel_prod.xlabel_master_table'],
       },
       charts: [
         {
@@ -47,7 +47,7 @@ const wire = {
     },
     { heading: 'Empty section that should be dropped' },
   ],
-  sources: [{ name: 'cdp_share_prod.acme_xlabel_prod.xlabel_master_table', freshness: '2026-09-14' }],
+  sources: [{ name: 'example_shared_catalog.acme_xlabel_prod.xlabel_master_table', freshness: '2026-09-14' }],
   caveats: ['Overlap counts a player once per franchise pair.'],
   generatedAt: '2026-09-16',
 };
@@ -97,7 +97,7 @@ describe('report HTML export', () => {
     expect(html).toContain('class="kpi"');
     expect(html).toContain('62%');
     expect(html).toContain('<table>');
-    expect(html).toContain('Sources: cdp_share_prod.acme_xlabel_prod.xlabel_master_table');
+    expect(html).toContain('Sources: example_shared_catalog.acme_xlabel_prod.xlabel_master_table');
   });
 
   it('honours the presentation theme from the report and draws the chart image', () => {

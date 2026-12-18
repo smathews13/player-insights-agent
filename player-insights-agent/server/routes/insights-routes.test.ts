@@ -603,7 +603,7 @@ describe('plan and conversation contracts', () => {
                 note: 'Rounded.',
               },
             ],
-            sources: [{ name: 'catalog.schema.play_by_title' }],
+            sources: [{ name: 'catalog.schema.example_title_activity' }],
             caveats: ['All-time overlap.'],
           },
         },
@@ -614,7 +614,7 @@ describe('plan and conversation contracts', () => {
     expect(history[0]?.content).toContain('Players: 200M (Unique players)');
     expect(history[0]?.content).toContain('Franchise | Players');
     expect(history[0]?.content).toContain('Hoops | 122.5M');
-    expect(history[0]?.content).toContain('Sources: catalog.schema.play_by_title');
+    expect(history[0]?.content).toContain('Sources: catalog.schema.example_title_activity');
     expect(history[0]?.content).toContain('Caveats: All-time overlap.');
   });
 

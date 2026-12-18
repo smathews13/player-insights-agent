@@ -250,7 +250,7 @@ describe('the plan card marks every source as a warehouse read', () => {
       },
       {
         id: 'source-2',
-        title: 'cdp_share_prod.global_production.play_by_title',
+        title: 'example_shared_catalog.example_shared_schema.example_title_activity',
         description: 'vlho — per-customer flag for VLH Online play.',
         kind: 'data',
       },
@@ -270,7 +270,7 @@ describe('the plan card marks every source as a warehouse read', () => {
         recommended: true,
       },
       {
-        table: 'cdp_share_prod.global_production.play_by_title',
+        table: 'example_shared_catalog.example_shared_schema.example_title_activity',
         field: 'vlho',
         definition: 'Per-customer flag for VLH Online play.',
         why: 'One row per customer across titles.',
@@ -461,7 +461,7 @@ describe('Run Explorer Timeline uses the notebook vocabulary', () => {
         duration: 78,
         status: 'complete' as const,
         calls: 1,
-        input: '{"full_name": "cdp_share_prod.acme.gold_title_daily"}',
+        input: '{"full_name": "example_shared_catalog.acme.gold_title_daily"}',
         output: '',
       },
       {
@@ -537,7 +537,7 @@ describe('Run Explorer Timeline uses the notebook vocabulary', () => {
     expect(drawn).toContain('run - [orchestrator]');
     expect(drawn).toContain('model call - [orchestrator] turn 1');
     expect(drawn).toContain('model call - [orchestrator] turn 4');
-    expect(drawn).toContain('describe_table cdp_share_prod.acme.gold_title_daily');
+    expect(drawn).toContain('describe_table example_shared_catalog.acme.gold_title_daily');
     expect(drawn).toMatch(/query_named_table SELECT COUNT/);
     expect(drawn).toMatch(/new_plot /);
 

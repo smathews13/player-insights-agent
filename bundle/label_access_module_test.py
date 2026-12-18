@@ -21,7 +21,7 @@ import label_access
 
 CONFIG = {
     "catalog": "prod",
-    "shared_schemas": ["global_production"],
+    "shared_schemas": ["example_shared_schema"],
     "central_groups": ["Central"],
     "labels": [
         {"label": "A", "group": "Label_A", "schemas": ["label_a"]},
@@ -34,8 +34,8 @@ CONFIG = {
 
 
 LABEL_CATALOGS = {
-    "catalog": "global_production",
-    "shared_schemas": ["global_production.shared"],
+    "catalog": "example_shared_schema",
+    "shared_schemas": ["example_shared_schema.shared"],
     "central_groups": ["Central"],
     "no_data_principals": ["App_SP"],
     "labels": [
@@ -175,7 +175,7 @@ class LabelAccessModuleTest(unittest.TestCase):
         failures, lines = run(fake, "verify")
         self.assertEqual(failures, [])
         self.assertTrue(any("not known here" in line for line in lines))
-        failures, _ = run(fake, "verify", scope=["prod.label_a", "prod.global_production"])
+        failures, _ = run(fake, "verify", scope=["prod.label_a", "prod.example_shared_schema"])
         self.assertIn("outside the agent's read scope: B: prod.label_b", failures)
 
     def test_rejects_a_name_that_is_not_plain(self) -> None:
@@ -193,7 +193,7 @@ class LabelAccessModuleTest(unittest.TestCase):
     def test_each_label_may_have_a_catalog_of_its_own(self) -> None:
         plan = label_access.build_plan(LABEL_CATALOGS)
         self.assertIn(["catalog", "label_a_production", "Label_A", ["USE_CATALOG"]], plan["grants"])
-        self.assertIn(["catalog", "global_production", "Label_A", ["USE_CATALOG"]], plan["grants"])
+        self.assertIn(["catalog", "example_shared_schema", "Label_A", ["USE_CATALOG"]], plan["grants"])
         self.assertNotIn(
             ["catalog", "label_b_production", "Label_A", ["USE_CATALOG"]], plan["grants"]
         )
@@ -220,7 +220,7 @@ class LabelAccessModuleTest(unittest.TestCase):
                     "",
                     "label_a_production.games",
                     "label_b_production.games",
-                    "global_production.shared",
+                    "example_shared_schema.shared",
                     "xlabel_prod.master.master_table",
                 ],
                 ["Label_A", "reads", "no", "reads", "own rows"],

@@ -25,7 +25,7 @@
         "steps": [
           {
             "id": "source-1",
-            "title": "example_catalog.example_schema.membership_history | example_catalog.example_schema.play_by_title | example_catalog.example_schema.title_b_summary (recommended)",
+            "title": "example_catalog.example_schema.membership_history | example_catalog.example_schema.example_title_activity | example_catalog.example_schema.title_b_summary (recommended)",
             "description": "player_id · Player id, present on all three tables — why: join key | played_title_a · 'True' when the player has played Title A — why: Title A flag | is_pre_order · Pre-order flag on the Title B summary — why: Title B pre-order flag",
             "kind": "data"
           }
@@ -39,7 +39,7 @@
             "recommended": true
           },
           {
-            "table": "example_catalog.example_schema.play_by_title",
+            "table": "example_catalog.example_schema.example_title_activity",
             "field": "played_title_a",
             "definition": "'True' when the player has played Title A",
             "why": "source of the Title A flag",

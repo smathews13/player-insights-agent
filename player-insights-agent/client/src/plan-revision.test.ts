@@ -44,7 +44,7 @@ const PLAN: AnalysisPlan = {
     },
     {
       id: 'source-2',
-      title: 'cdp_share_prod.global_production.play_by_title',
+      title: 'example_shared_catalog.example_shared_schema.example_title_activity',
       description: 'vlho — per-customer flag for VLH Online play. Why: one row per customer across titles.',
       kind: 'data',
     },
@@ -58,7 +58,7 @@ const PLAN: AnalysisPlan = {
       recommended: true,
     },
     {
-      table: 'cdp_share_prod.global_production.play_by_title',
+      table: 'example_shared_catalog.example_shared_schema.example_title_activity',
       field: 'vlho',
       definition: 'Per-customer flag for VLH Online play.',
       why: 'One row per customer across titles.',
@@ -97,7 +97,7 @@ describe('clicking Revise request opens the plan as a source picker', () => {
     expect(canSubmitRevision(PLAN, noted)).toBe(true);
     expect(sourceChanged(PLAN, picked)).toBe(true);
     expect(sourceChoiceNote(PLAN, picked)).toBe(
-      'Use cdp_share_prod.global_production.play_by_title.vlho instead of cdp_northwind_prod.gold_di.vlhv_daily_summary.brand_firstpartyid.'
+      'Use example_shared_catalog.example_shared_schema.example_title_activity.vlho instead of cdp_northwind_prod.gold_di.vlhv_daily_summary.brand_firstpartyid.'
     );
   });
 
@@ -137,7 +137,7 @@ describe('sending a revision asks the revised question', () => {
   it('carries the note and the chosen source, not a pasted step list', () => {
     expect(request).toContain('Don’t query the churn table.');
     expect(request).toContain(
-      'Use cdp_share_prod.global_production.play_by_title.vlho instead of cdp_northwind_prod.gold_di.vlhv_daily_summary.brand_firstpartyid.'
+      'Use example_shared_catalog.example_shared_schema.example_title_activity.vlho instead of cdp_northwind_prod.gold_di.vlhv_daily_summary.brand_firstpartyid.'
     );
     expect(request).not.toContain('Use these steps instead:');
   });
@@ -260,7 +260,7 @@ describe('approving runs the selected source', () => {
     expect(run.candidates?.[0].recommended).toBe(true);
     expect(run.candidates?.[1].recommended).toBe(false);
     expect(run.steps[0].title).toBe('cdp_northwind_prod.gold_di.vlhv_daily_summary (recommended)');
-    expect(run.steps[1].title).toBe('cdp_share_prod.global_production.play_by_title');
+    expect(run.steps[1].title).toBe('example_shared_catalog.example_shared_schema.example_title_activity');
   });
 
   it('moves the recommendation to the chosen source, flag and title together', () => {
@@ -269,7 +269,7 @@ describe('approving runs the selected source', () => {
     expect(run.candidates?.[0].recommended).toBe(false);
     expect(run.candidates?.[1].recommended).toBe(true);
     expect(run.steps[0].title).toBe('cdp_northwind_prod.gold_di.vlhv_daily_summary');
-    expect(run.steps[1].title).toBe('cdp_share_prod.global_production.play_by_title (recommended)');
+    expect(run.steps[1].title).toBe('example_shared_catalog.example_shared_schema.example_title_activity (recommended)');
     expect(run.id).toBe(PLAN.id);
     expect(run.question).toBe(PLAN.question);
   });
@@ -310,7 +310,7 @@ describe('approving runs the selected source', () => {
  */
 describe('a settled plan marks the source that ran', () => {
   it('marks the read table even when it was not the recommended one', () => {
-    expect(ranSourceStepId(PLAN, ['cdp_share_prod.global_production.play_by_title'])).toBe('source-2');
+    expect(ranSourceStepId(PLAN, ['example_shared_catalog.example_shared_schema.example_title_activity'])).toBe('source-2');
   });
 
   it('marks the recommended table when that is the one that ran', () => {
@@ -327,7 +327,7 @@ describe('a settled plan marks the source that ran', () => {
         { ...PLAN.candidates![1], table: 'catalog.schema.third', field: 'player_id', recommended: true },
       ],
     };
-    expect(ranSourceStepId(grouped, ['cdp_share_prod.global_production.play_by_title'])).toBe('candidate-2');
+    expect(ranSourceStepId(grouped, ['example_shared_catalog.example_shared_schema.example_title_activity'])).toBe('candidate-2');
   });
 
   it('will not guess when the run named no reading source', () => {
@@ -342,7 +342,7 @@ describe('a settled plan marks the source that ran', () => {
     expect(
       ranSourceStepId(PLAN, [
         'cdp_northwind_prod.gold_di.vlhv_daily_summary',
-        'cdp_share_prod.global_production.play_by_title',
+        'example_shared_catalog.example_shared_schema.example_title_activity',
       ])
     ).toBe('');
   });

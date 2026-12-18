@@ -63,7 +63,7 @@ catalog or another group that `SHOW GRANTS` misses.
 ```json
 {
   "catalog": "prod_catalog",
-  "shared_schemas": ["global_production"],
+  "shared_schemas": ["example_shared_schema"],
   "central_groups": ["Central_Readers"],
   "group_check": "is_account_group_member",
   "labels": [
