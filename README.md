@@ -290,9 +290,8 @@ App:
 | Branch           | `main`                                                |
 | Source code path | `player-insights-agent/build/deploy`                  |
 
-The public mirror publishes `player-insights-agent/build/deploy/` as a
-dependency-free app artifact with its runtime `app.yaml`. Do not leave the
-source path blank.
+`player-insights-agent/build/deploy/` contains the dependency-free app artifact
+and its runtime `app.yaml`. Do not leave the source path blank.
 
 A Git deployment updates app code only. It does not reconcile bundle resources,
 change OAuth scopes or bindings, release a new model version, or change stored

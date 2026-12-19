@@ -190,7 +190,7 @@ This contract has two owners. Each owns one side and changes only that side.
    Owns everything the `astrolabe` endpoint sends: the stream events, the seven
    payload types, every field, and `schema_version`.
    A backend change is live only after a new model version is logged and served.
-2. **App: the Databricks team, the app repo and its public mirror.**
+2. **App: the Databricks team, the PIA repository.**
    Owns how the app calls the endpoint, validates the reply, and renders it.
    An app change is live after Deploy from Git. That never changes the model.
 3. **The `agent/` folder in the app repo is not the served backend.**
